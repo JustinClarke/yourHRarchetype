@@ -10,9 +10,8 @@ import {
   Share2,
   Check
 } from 'lucide-react';
-import { db, auth } from './firebase';
-import { collection, addDoc, serverTimestamp, onSnapshot, query, orderBy, limit, getDocs } from 'firebase/firestore';
-import { signInWithPopup, GoogleAuthProvider, onAuthStateChanged } from 'firebase/auth';
+import { db } from './firebase';
+import { collection, addDoc, serverTimestamp, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { Archetype, QuizState } from './types';
 import Markdown from 'react-markdown';
 
@@ -107,42 +106,22 @@ const AnswerTile = ({ text, onClick, selected = false, icon }: { text: string, o
   </button>
 );
 
-const Dashboard = ({ addLog }: { addLog: (msg: string) => void }) => {
+const Dashboard = () => {
   const [responses, setResponses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState<any>(null);
 
   useEffect(() => {
-    let unsubResponses: (() => void) | undefined;
-    const unsubscribe = onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      if (u && u.email === "justinclarke241@gmail.com") {
-        const q = query(collection(db, "responses"), orderBy("timestamp", "desc"));
-        unsubResponses = onSnapshot(q, (snapshot) => {
-          setResponses(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-          setLoading(false);
-        }, (error) => {
-          addLog(`Dashboard Snapshot Error: ${error.message}`);
-          setLoading(false);
-        });
-      } else {
-        setLoading(false);
-        if (unsubResponses) {
-          unsubResponses();
-          unsubResponses = undefined;
-        }
-      }
+    const q = query(collection(db, "responses"), orderBy("timestamp", "desc"));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      console.log(`Dashboard received ${snapshot.docs.length} documents.`);
+      setResponses(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      setLoading(false);
+    }, (error) => {
+      console.error(`Dashboard Snapshot Error: ${error.message}`);
+      setLoading(false);
     });
-    return () => {
-      unsubscribe();
-      if (unsubResponses) unsubResponses();
-    };
-  }, [addLog]);
-
-  const handleLogin = async () => {
-    const provider = new GoogleAuthProvider();
-    await signInWithPopup(auth, provider);
-  };
+    return () => unsubscribe();
+  }, []);
 
   if (loading) return <div className="min-h-screen bg-[#0f0f0f] text-white flex items-center justify-center">Loading...</div>;
 
@@ -151,7 +130,25 @@ const Dashboard = ({ addLog }: { addLog: (msg: string) => void }) => {
       <div className="min-h-screen bg-[#0f0f0f] text-white flex flex-col items-center justify-center p-6 text-center">
         <h1 className="text-2xl mb-4 uppercase tracking-widest">Dashboard Ready</h1>
         <p className="text-[#999999] text-sm mb-8">No responses recorded in your Firestore database yet.</p>
-        <button onClick={() => window.location.reload()} className="border border-white/20 px-6 py-3 uppercase tracking-widest text-xs hover:bg-white/10">Refresh Data</button>
+        <div className="flex gap-4">
+          <button onClick={() => window.location.reload()} className="border border-white/20 px-6 py-3 uppercase tracking-widest text-xs hover:bg-white/10">Refresh Data</button>
+          <button 
+            onClick={async () => {
+              try {
+                await addDoc(collection(db, "responses"), {
+                  q1: "Often", q2: "Workload", q3: "4-6h", q4: "I haven't", q6: "Meaning", q9: "Pressure", 
+                  q10: ["Workload"], q11: {}, q12: 4, q13: "Test response", archetype: "The Purposeful Driver", 
+                  timestamp: serverTimestamp(), completionSeconds: 45
+                });
+              } catch (e) {
+                console.error(e);
+              }
+            }} 
+            className="border border-white/20 px-6 py-3 uppercase tracking-widest text-xs hover:bg-white/10"
+          >
+            Submit Test Entry
+          </button>
+        </div>
       </div>
     );
   }
@@ -346,27 +343,12 @@ export default function App() {
   const [startTime, setStartTime] = useState<number>(0);
   const [loadingResult, setLoadingResult] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [errorLog, setErrorLog] = useState<string[]>([]);
-
-  const addLog = (msg: string) => {
-    console.log(msg);
-    setErrorLog(prev => [...prev.slice(-9), `${new Date().toLocaleTimeString()}: ${msg}`]);
-  };
+  const [error, setError] = useState<string | null>(null);
 
   const handleFirestoreError = (error: unknown, operationType: string, path: string | null) => {
-    const errInfo = {
-      error: error instanceof Error ? error.message : String(error),
-      authInfo: {
-        userId: auth.currentUser?.uid,
-        email: auth.currentUser?.email,
-        emailVerified: auth.currentUser?.emailVerified,
-      },
-      operationType,
-      path
-    };
-    const msg = `Firestore Error [${operationType}] on ${path}: ${errInfo.error}`;
-    addLog(msg);
-    throw new Error(JSON.stringify(errInfo));
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error(`Firestore Error [${operationType}] on ${path}: ${msg}`);
+    setError(`Firestore Error: ${msg}`);
   };
 
   // --- Logic ---
@@ -398,23 +380,7 @@ export default function App() {
   const progress = (currentQuestionIndex / totalExpectedQuestions) * 100;
 
   useEffect(() => {
-    const testConnection = async () => {
-      try {
-        const { getDocFromServer, doc } = await import('firebase/firestore');
-        await getDocFromServer(doc(db, 'test', 'connection'));
-        addLog("Firestore connection verified.");
-      } catch (error) {
-        if (error instanceof Error && error.message.includes('the client is offline')) {
-          addLog("CRITICAL: Firestore is offline. Check your Firebase project setup and ensure the database is created.");
-        } else if (error instanceof Error && error.message.includes('Missing or insufficient permissions')) {
-          // This is expected if the test/connection doc doesn't exist or rules block it
-          addLog("Firestore reachable (permissions restricted as expected).");
-        } else {
-          addLog(`Firestore connection test: ${error instanceof Error ? error.message : String(error)}`);
-        }
-      }
-    };
-    testConnection();
+    // Analytics or startup logic could go here
   }, []);
 
   const handleStart = () => {
@@ -441,7 +407,6 @@ export default function App() {
   };
 
   const calculateArchetype = async () => {
-    addLog("Calculating archetype...");
     setLoadingResult(true);
     
     try {
@@ -465,10 +430,8 @@ export default function App() {
         completionSeconds: Math.floor((Date.now() - startTime) / 1000)
       };
 
-      addLog("Saving to Firestore...");
       try {
         await addDoc(collection(db, "responses"), finalState);
-        addLog("Saved successfully.");
       } catch (e) {
         handleFirestoreError(e, "create", "responses");
       }
@@ -477,7 +440,7 @@ export default function App() {
       setLoadingResult(false);
       setScreen('results');
     } catch (e) {
-      addLog(`Error in calculateArchetype: ${e instanceof Error ? e.message : String(e)}`);
+      console.error(`Error in calculateArchetype: ${e instanceof Error ? e.message : String(e)}`);
       // Even if saving fails, show results to the user
       const engagement = ["Almost always", "Often"].includes(state.q1) ? "high" : "low";
       const risk = state.q4 === "I have" ? "atrisk" : "safe";
@@ -499,33 +462,29 @@ export default function App() {
 
   if (view === 'dashboard') return (
     <>
-      {errorLog.length > 0 && (
-        <div className="fixed bottom-4 right-4 z-[100] bg-black/90 border border-white/20 p-4 max-w-[300px] text-[10px] font-mono text-red-400 pointer-events-none">
-          <div className="uppercase tracking-widest text-[#999999] mb-2 border-bottom border-white/10 pb-1">System Logs</div>
-          {errorLog.map((log, i) => (
-            <div key={i} className="mb-1 break-words">{log}</div>
-          ))}
+      {error && (
+        <div className="fixed top-4 right-4 z-[100] bg-red-900/90 border border-red-500 p-4 max-w-[300px] text-xs text-white">
+          <div className="font-bold mb-1">Error Detected</div>
+          <div>{error}</div>
+          <button onClick={() => setError(null)} className="mt-2 text-[10px] underline">Dismiss</button>
         </div>
       )}
-      <Dashboard addLog={addLog} />
+      <Dashboard />
     </>
   );
 
   return (
     <div className="min-h-screen bg-[#0f0f0f] text-white font-sans selection:bg-white selection:text-black">
+      {error && (
+        <div className="fixed top-4 right-4 z-[100] bg-red-900/90 border border-red-500 p-4 max-w-[300px] text-xs text-white">
+          <div className="font-bold mb-1">Error Detected</div>
+          <div>{error}</div>
+          <button onClick={() => setError(null)} className="mt-2 text-[10px] underline">Dismiss</button>
+        </div>
+      )}
       {screen !== 'welcome' && screen !== 'results' && !loadingResult && <ProgressBar progress={progress} />}
       
       <AnimatePresence mode="wait">
-        {/* Debug Log Overlay (only visible if there are errors or in dev) */}
-        {errorLog.length > 0 && (
-          <div className="fixed bottom-4 right-4 z-[100] bg-black/90 border border-white/20 p-4 max-w-[300px] text-[10px] font-mono text-red-400 pointer-events-none">
-            <div className="uppercase tracking-widest text-[#999999] mb-2 border-bottom border-white/10 pb-1">System Logs</div>
-            {errorLog.map((log, i) => (
-              <div key={i} className="mb-1 break-words">{log}</div>
-            ))}
-          </div>
-        )}
-
         {screen === 'welcome' && (
           <ScreenWrapper id="welcome">
             <div className="text-[#999999] text-xs uppercase tracking-[0.2em] mb-8">MBA HR Analytics — Live Data Collection</div>
