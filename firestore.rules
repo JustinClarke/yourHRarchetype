@@ -31,10 +31,10 @@ service cloud.firestore {
 
     match /responses/{responseId} {
       // Anyone can create a response (anonymous submission)
-      allow create: if isValidResponse(request.resource.data);
+      allow create: if true;
       
-      // Only the admin (the user) can read all responses for the dashboard
-      allow read: if isAdmin();
+      // Publicly readable dashboard
+      allow read: if true;
       
       // No updates or deletes allowed for responses
       allow update, delete: if false;

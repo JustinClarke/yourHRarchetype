@@ -146,11 +146,12 @@ const Dashboard = ({ addLog }: { addLog: (msg: string) => void }) => {
 
   if (loading) return <div className="min-h-screen bg-[#0f0f0f] text-white flex items-center justify-center">Loading...</div>;
 
-  if (!user || user.email !== "justinclarke241@gmail.com") {
+  if (responses.length === 0) {
     return (
       <div className="min-h-screen bg-[#0f0f0f] text-white flex flex-col items-center justify-center p-6 text-center">
-        <h1 className="text-2xl mb-8 uppercase tracking-widest">Admin Access Required</h1>
-        <button onClick={handleLogin} className="bg-white text-black px-8 py-4 uppercase tracking-widest font-bold">Login with Google</button>
+        <h1 className="text-2xl mb-4 uppercase tracking-widest">Dashboard Ready</h1>
+        <p className="text-[#999999] text-sm mb-8">No responses recorded in your Firestore database yet.</p>
+        <button onClick={() => window.location.reload()} className="border border-white/20 px-6 py-3 uppercase tracking-widest text-xs hover:bg-white/10">Refresh Data</button>
       </div>
     );
   }
@@ -395,6 +396,26 @@ export default function App() {
   }, [screen, state.q4, state.q6]);
 
   const progress = (currentQuestionIndex / totalExpectedQuestions) * 100;
+
+  useEffect(() => {
+    const testConnection = async () => {
+      try {
+        const { getDocFromServer, doc } = await import('firebase/firestore');
+        await getDocFromServer(doc(db, 'test', 'connection'));
+        addLog("Firestore connection verified.");
+      } catch (error) {
+        if (error instanceof Error && error.message.includes('the client is offline')) {
+          addLog("CRITICAL: Firestore is offline. Check your Firebase project setup and ensure the database is created.");
+        } else if (error instanceof Error && error.message.includes('Missing or insufficient permissions')) {
+          // This is expected if the test/connection doc doesn't exist or rules block it
+          addLog("Firestore reachable (permissions restricted as expected).");
+        } else {
+          addLog(`Firestore connection test: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+    };
+    testConnection();
+  }, []);
 
   const handleStart = () => {
     setStartTime(Date.now());
