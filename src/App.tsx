@@ -705,7 +705,7 @@ const LiveStatsTicker = ({ onOpenDemographics }: { onOpenDemographics: () => voi
   return (
     <div className="w-full mt-16 pt-12 border-t border-border-subtle flex flex-col items-center justify-center">
       <div className="bg-white/5 border border-white/10 px-8 py-6 rounded-sm mb-8 w-full max-w-[400px] text-center">
-        <div className="text-[10px] uppercase tracking-[0.4em] text-[#666666] mb-4 font-sans font-bold">Live Global Distribution</div>
+        <div className="text-[10px] uppercase tracking-[0.4em] text-[#666666] mb-4 font-sans font-bold">Live Distribution</div>
         <AnimatePresence mode="wait">
           <motion.div
             key={currentIndex}
