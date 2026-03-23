@@ -1,0 +1,34 @@
+{
+  "entities": {
+    "Response": {
+      "title": "Quiz Response",
+      "description": "A single user's quiz answers and calculated archetype.",
+      "type": "object",
+      "properties": {
+        "q1": { "type": "string", "description": "Motivation frequency" },
+        "q2": { "type": "string", "description": "Biggest challenge" },
+        "q3": { "type": "string", "description": "Productive hours" },
+        "q4": { "type": "string", "description": "Considered quitting" },
+        "q5": { "type": "string", "description": "Driving factor for quitting (optional)" },
+        "q6": { "type": "string", "description": "Primary motivator" },
+        "q7": { "type": "string", "description": "Growth vs Impact (optional)" },
+        "q8": { "type": "string", "description": "Reward preference (optional)" },
+        "q9": { "type": "string", "description": "Best performance condition" },
+        "q10": { "type": "array", "items": { "type": "string" }, "description": "Performance impact ranking" },
+        "q11": { "type": "object", "description": "Work truth matrix" },
+        "q12": { "type": "number", "description": "Tracking comfort (1-5)" },
+        "q13": { "type": "string", "description": "Open text feedback" },
+        "archetype": { "type": "string", "description": "Calculated HR archetype" },
+        "timestamp": { "type": "string", "format": "date-time", "description": "Submission time" },
+        "completionSeconds": { "type": "number", "description": "Time taken to complete the quiz" }
+      },
+      "required": ["q1", "q2", "q3", "q4", "q6", "q9", "q10", "q11", "q12", "archetype", "timestamp", "completionSeconds"]
+    }
+  },
+  "firestore": {
+    "/responses/{responseId}": {
+      "schema": "Response",
+      "description": "Collection of all quiz responses."
+    }
+  }
+}

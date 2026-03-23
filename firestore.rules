@@ -1,0 +1,44 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // Collection: responses
+    // Document ID: auto-generated
+    // Fields:
+    //   - q1-q13: various types (strings, arrays, objects, numbers)
+    //   - archetype: string
+    //   - timestamp: timestamp
+    //   - completionSeconds: number
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (request.auth.token.email == "justinclarke241@gmail.com" && request.auth.token.email_verified == true);
+    }
+
+    function isValidResponse(data) {
+      return data.keys().hasAll(['q1', 'q2', 'q3', 'q4', 'q6', 'q9', 'q10', 'q11', 'q12', 'archetype', 'timestamp', 'completionSeconds']) &&
+             data.archetype is string && data.archetype.size() < 100 &&
+             data.completionSeconds is number &&
+             data.timestamp is timestamp;
+    }
+
+    match /responses/{responseId} {
+      // Anyone can create a response (anonymous submission)
+      allow create: if isValidResponse(request.resource.data);
+      
+      // Only the admin (the user) can read all responses for the dashboard
+      allow read: if isAdmin();
+      
+      // No updates or deletes allowed for responses
+      allow update, delete: if false;
+    }
+  }
+}
