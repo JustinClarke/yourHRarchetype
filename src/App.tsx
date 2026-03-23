@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence, Reorder } from 'motion/react';
 import { 
   ChevronRight, 
@@ -21,89 +21,117 @@ const ARCHETYPES: { [key: string]: { name: Archetype; tag: string; body: string 
   "high+safe+intrinsic": {
     name: "The Purposeful Driver",
     tag: "Low risk · High value · Monitor for silent overload",
-    body: "High engagement. No exit intent. Intrinsically motivated.\n\nYou're the profile every organization builds its culture around — and the one most likely to be quietly overloaded because of it.\n\nYou don't need external pressure to perform. You generate your own. That's rare. It's also the exact condition that leads to burnout without visible warning signs.\n\nHR systems don't flag you as at-risk. That's precisely when you need to flag yourself.\n\nThe question isn't whether you're performing. It's whether the work still means something — or whether you're running on momentum alone."
+    body: "High engagement. No exit intent. Intrinsically motivated.\n\nYou're the profile every organization builds its culture around - and the one most likely to be quietly overloaded because of it.\n\nYou don't need external pressure to perform. You generate your own. That's rare. It's also the exact condition that leads to burnout without visible warning signs.\n\nHR systems don't flag you as at-risk. That's precisely when you need to flag yourself.\n\nThe question isn't whether you're performing. It's whether the work still means something - or whether you're running on momentum alone."
   },
   "high+safe+extrinsic": {
     name: "The Competitive Anchor",
     tag: "Stable · Incentive-dependent · High visibility needed",
-    body: "High engagement. Stable. Extrinsically motivated.\n\nYou perform consistently and you know what you're working toward. HR systems love this profile — predictable output, clear incentive levers, low flight risk.\n\nThe vulnerability is that your engagement is tied to visible progress. When recognition slows, when the goal moves, when the reward feels misaligned — the drop can be fast.\n\nCompanies that manage this profile well give you clear milestones and public acknowledgment. Companies that don't, lose you to whoever does."
+    body: "High engagement. Stable. Extrinsically motivated.\n\nYou perform consistently and you know what you're working toward. HR systems love this profile - predictable output, clear incentive levers, low flight risk.\n\nThe vulnerability is that your engagement is tied to visible progress. When recognition slows, when the goal moves, when the reward feels misaligned - the drop can be fast.\n\nCompanies that manage this profile well give you clear milestones and public acknowledgment. Companies that don't, lose you to whoever does."
   },
   "high+atrisk+intrinsic": {
     name: "The Frustrated Visionary",
     tag: "High value · High risk · Needs autonomy or alignment fix",
-    body: "High engagement. Attrition risk. Intrinsically motivated.\n\nThis is the most misunderstood profile in any organization.\n\nYou care deeply about the work. That's exactly why the friction hurts. People who don't care don't consider quitting — they just coast. You considered leaving because something matters enough to walk away from.\n\nIt's one of three things: no autonomy, no growth, or a values mismatch with leadership.\n\nYou already know which one it is."
+    body: "High engagement. Attrition risk. Intrinsically motivated.\n\nThis is the most misunderstood profile in any organization.\n\nYou care deeply about the work. That's exactly why the friction hurts. People who don't care don't consider quitting - they just coast. You considered leaving because something matters enough to walk away from.\n\nIt's one of three things: no autonomy, no growth, or a values mismatch with leadership.\n\nYou already know which one it is."
   },
   "high+atrisk+extrinsic": {
     name: "The Undervalued Achiever",
     tag: "High output · Reward gap · Retention window closing",
-    body: "High engagement. Attrition risk. Extrinsically motivated.\n\nYou're performing. You know it. And you don't feel it's being matched — in recognition, in reward, or in trajectory.\n\nThis profile has the clearest fix of any archetype on this list. The gap between what you're delivering and what you're receiving is legible. It can be closed.\n\nThe problem is most companies wait until the exit interview to understand it. By then the decision is made."
+    body: "High engagement. Attrition risk. Extrinsically motivated.\n\nYou're performing. You know it. And you don't feel it's being matched - in recognition, in reward, or in trajectory.\n\nThis profile has the clearest fix of any archetype on this list. The gap between what you're delivering and what you're receiving is legible. It can be closed.\n\nThe problem is most companies wait until the exit interview to understand it. By then the decision is made."
   },
   "low+safe+intrinsic": {
     name: "The Dormant Potential",
     tag: "Hidden capacity · Environment mismatch · High upside",
-    body: "Lower engagement. Stable. Intrinsically motivated.\n\nYou care about doing meaningful work. You haven't considered leaving. But you're not performing at the level you know you're capable of.\n\nHR systems often miss this profile because the data looks fine — no attrition flag, no performance alert.\n\nBut intrinsically motivated people who are underperforming are almost always being blocked by something external, not internal.\n\nWrong role. Wrong manager. Wrong conditions for the way you work. The potential is there. The conditions aren't."
+    body: "Lower engagement. Stable. Intrinsically motivated.\n\nYou care about doing meaningful work. You haven't considered leaving. But you're not performing at the level you know you're capable of.\n\nHR systems often miss this profile because the data looks fine - no attrition flag, no performance alert.\n\nBut intrinsically motivated people who are underperforming are almost always being blocked by something external, not internal.\n\nWrong role. Wrong manager. Wrong conditions for the way you work. The potential is there. The conditions aren't."
   },
   "low+safe+extrinsic": {
     name: "The Quiet Coaster",
     tag: "Presenteeism risk · Incentive gap · Recoverable",
-    body: "Lower engagement. Stable. Extrinsically motivated.\n\nHR analytics calls this active disengagement without attrition.\n\nYou're not planning to leave. You're also not fully in it. The external motivators — recognition, reward, results — aren't landing with enough force to shift your output.\n\nThe fix is usually environmental, not motivational. Better incentive structure, clearer targets, a manager who notices the work. Small changes here create disproportionate output gains."
+    body: "Lower engagement. Stable. Extrinsically motivated.\n\nHR analytics calls this active disengagement without attrition.\n\nYou're not planning to leave. You're also not fully in it. The external motivators - recognition, reward, results - aren't landing with enough force to shift your output.\n\nThe fix is usually environmental, not motivational. Better incentive structure, clearer targets, a manager who notices the work. Small changes here create disproportionate output gains."
   },
   "low+atrisk+intrinsic": {
     name: "The Burning Idealist",
     tag: "Burnout trajectory · High urgency · Values-first intervention",
-    body: "Lower engagement. Attrition risk. Intrinsically motivated.\n\nYou entered this — the job, the program, the role — because it meant something. The meaning is still there, somewhere. But something has been grinding against it long enough that you've considered walking away.\n\nHR analytics treats this as a crisis signal because people with intrinsic motivation who reach attrition intent are the hardest to re-engage.\n\nThe damage isn't motivational — it's erosive. Something has been taking from you longer than it should have."
+    body: "Lower engagement. Attrition risk. Intrinsically motivated.\n\nYou entered this - the job, the program, the role - because it meant something. The meaning is still there, somewhere. But something has been grinding against it long enough that you've considered walking away.\n\nHR analytics treats this as a crisis signal because people with intrinsic motivation who reach attrition intent are the hardest to re-engage.\n\nThe damage isn't motivational - it's erosive. Something has been taking from you longer than it should have."
   },
   "low+atrisk+extrinsic": {
     name: "The Exit Risk",
     tag: "Priority intervention · Short retention window · Needs immediate action",
-    body: "Low engagement. Attrition intent. Extrinsically motivated.\n\nEvery HR system that sees this combination marks it as priority one.\n\nThe external motivators that kept you here have stopped working. And you've already started imagining the alternative.\n\nThis doesn't mean the decision is made. It means the window for intervention is narrow.\n\nThe organizations that retain this profile don't do it with grand gestures. They fix one specific, concrete thing fast — before the internal calculation tips the other way."
+    body: "Low engagement. Attrition intent. Extrinsically motivated.\n\nEvery HR system that sees this combination marks it as priority one.\n\nThe external motivators that kept you here have stopped working. And you've already started imagining the alternative.\n\nThis doesn't mean the decision is made. It means the window for intervention is narrow.\n\nThe organizations that retain this profile don't do it with grand gestures. They fix one specific, concrete thing fast - before the internal calculation tips the other way."
   }
 };
 
 // --- Components ---
 
 const ProgressBar = ({ progress }: { progress: number }) => (
-  <div className="fixed top-0 left-0 w-full h-[3px] bg-white/10 z-50">
+  <div className="fixed top-0 left-0 w-full h-[2px] bg-white/10 z-50">
     <motion.div 
-      className="h-full bg-white"
+      className="h-full bg-white relative"
       initial={{ width: 0 }}
       animate={{ width: `${progress}%` }}
       transition={{ duration: 0.5, ease: "easeInOut" }}
-    />
+    >
+      <div className="absolute right-0 top-[-4px] h-[10px] w-[2px] bg-white shadow-[0_0_15px_#fff]" />
+    </motion.div>
   </div>
 );
 
-const ScreenWrapper = ({ children, id }: { children: React.ReactNode, id: string }) => (
-  <motion.div
-    key={id}
-    initial={{ opacity: 0 }}
-    animate={{ opacity: 1 }}
-    exit={{ opacity: 0 }}
-    transition={{ duration: 0.2 }}
-    className="flex flex-col items-center justify-center min-h-screen p-6 max-w-[600px] mx-auto text-center"
-  >
-    {children}
-  </motion.div>
-);
+const ScreenWrapper = ({ children, id }: { children: React.ReactNode, id: string }) => {
+  const container = {
+    hidden: { opacity: 0, y: 20 },
+    show: {
+      opacity: 1,
+      y: 0,
+      transition: {
+        staggerChildren: 0.1,
+        duration: 0.4,
+        ease: [0.4, 0, 0.2, 1] as any
+      }
+    },
+    exit: { opacity: 0, y: -20, transition: { duration: 0.2 } }
+  };
+
+  const item = {
+    hidden: { opacity: 0, y: 10 },
+    show: { opacity: 1, y: 0 }
+  };
+
+  return (
+    <motion.div
+      key={id}
+      variants={container}
+      initial="hidden"
+      animate="show"
+      exit="exit"
+      className="flex flex-col items-center justify-center min-h-screen p-6 w-full max-w-[500px] mx-auto text-center"
+    >
+      {React.Children.map(children, (child) => (
+        <motion.div variants={item} className="w-full flex flex-col items-center">
+          {child}
+        </motion.div>
+      ))}
+    </motion.div>
+  );
+};
 
 const QuestionHeader = ({ current, total }: { current: number, total: number }) => (
-  <div className="absolute top-12 left-6 text-[#999999] text-xs font-mono">
+  <div className="absolute top-12 left-6 text-[#444444] text-[10px] font-mono uppercase tracking-[0.3em]">
     {String(current).padStart(2, '0')} / {String(total).padStart(2, '0')}
   </div>
 );
 
 const AnswerTile = ({ text, onClick, selected = false, icon }: { text: string, onClick: () => void, selected?: boolean, icon?: React.ReactNode }) => (
-  <button
+  <motion.button
+    whileTap={{ scale: 0.98 }}
     onClick={onClick}
-    className={`w-full p-6 mb-4 border border-white text-left transition-all duration-200 uppercase tracking-[0.1em] flex items-center gap-4 ${
+    className={`w-full p-6 mb-4 border border-border-subtle text-left transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] uppercase tracking-tight-custom font-sans flex items-center gap-4 ${
       selected 
         ? 'bg-white text-black' 
         : 'hover:bg-white hover:text-black bg-transparent text-white'
     }`}
   >
     {icon && <div className="flex-shrink-0">{icon}</div>}
-    <span className="flex-grow">{text}</span>
-  </button>
+    <span className="flex-grow text-sm font-medium">{text}</span>
+  </motion.button>
 );
 
 const Dashboard = () => {
@@ -123,15 +151,15 @@ const Dashboard = () => {
     return () => unsubscribe();
   }, []);
 
-  if (loading) return <div className="min-h-screen bg-[#0f0f0f] text-white flex items-center justify-center">Loading...</div>;
+  if (loading) return <div className="min-h-screen bg-black text-white flex items-center justify-center font-sans tracking-tight-custom">Loading...</div>;
 
   if (responses.length === 0) {
     return (
-      <div className="min-h-screen bg-[#0f0f0f] text-white flex flex-col items-center justify-center p-6 text-center">
-        <h1 className="text-2xl mb-4 uppercase tracking-widest">Dashboard Ready</h1>
+      <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center p-6 text-center font-sans tracking-tight-custom">
+        <h1 className="text-3xl font-serif mb-4">Dashboard Ready</h1>
         <p className="text-[#999999] text-sm mb-8">No responses recorded in your Firestore database yet.</p>
         <div className="flex gap-4">
-          <button onClick={() => window.location.reload()} className="border border-white/20 px-6 py-3 uppercase tracking-widest text-xs hover:bg-white/10">Refresh Data</button>
+          <button onClick={() => window.location.reload()} className="border border-border-subtle px-8 py-4 uppercase tracking-widest text-[10px] hover:bg-white/10 transition-colors">Refresh Data</button>
           <button 
             onClick={async () => {
               try {
@@ -144,7 +172,7 @@ const Dashboard = () => {
                 console.error(e);
               }
             }} 
-            className="border border-white/20 px-6 py-3 uppercase tracking-widest text-xs hover:bg-white/10"
+            className="border border-border-subtle px-8 py-4 uppercase tracking-widest text-[10px] hover:bg-white/10 transition-colors"
           >
             Submit Test Entry
           </button>
@@ -158,10 +186,38 @@ const Dashboard = () => {
     ? (responses.reduce((acc, r) => acc + (r.completionSeconds || 0), 0) / totalResponses).toFixed(1)
     : 0;
 
+  const avgEngagement = totalResponses > 0
+    ? (responses.reduce((acc, r) => acc + (r.engagementIndex || 0), 0) / totalResponses).toFixed(1)
+    : 0;
+
+  const avgRisk = totalResponses > 0
+    ? (responses.reduce((acc, r) => acc + (r.attritionRiskScore || 0), 0) / totalResponses).toFixed(1)
+    : 0;
+
+  const overloadCount = responses.filter(r => (r.overloadIndex || 0) >= 2).length;
+  const overloadPercent = totalResponses > 0 ? ((overloadCount / totalResponses) * 100).toFixed(0) : 0;
+
+  const burnoutCount = responses.filter(r => r.burnoutRisk).length;
+  const burnoutPercent = totalResponses > 0 ? ((burnoutCount / totalResponses) * 100).toFixed(0) : 0;
+
   const archetypeCounts = responses.reduce((acc: any, r) => {
     acc[r.archetype] = (acc[r.archetype] || 0) + 1;
     return acc;
   }, {});
+
+  const archetypeAttrition = responses.reduce((acc: any, r) => {
+    if (!acc[r.archetype]) acc[r.archetype] = { total: 0, atRisk: 0 };
+    acc[r.archetype].total += 1;
+    if (r.q4 === "I have") acc[r.archetype].atRisk += 1;
+    return acc;
+  }, {});
+
+  const mismatchCount = responses.filter(r => {
+    const motivationHigh = ["Almost always", "Often"].includes(r.q1);
+    const outputLow = ["Less than 2 hours", "2–4 hours"].includes(r.q3);
+    return motivationHigh && outputLow;
+  }).length;
+  const mismatchPercent = totalResponses > 0 ? ((mismatchCount / totalResponses) * 100).toFixed(0) : 0;
 
   const q1Counts = responses.reduce((acc: any, r) => {
     acc[r.q1] = (acc[r.q1] || 0) + 1;
@@ -180,50 +236,92 @@ const Dashboard = () => {
     ? (responses.reduce((acc, r) => acc + (r.q12 || 0), 0) / totalResponses).toFixed(1)
     : 0;
 
+  const avgStability = totalResponses > 0
+    ? (responses.reduce((acc, r) => acc + (r.stabilityScore || 0), 0) / totalResponses).toFixed(0)
+    : 0;
+
+  const topFactorCounts = responses.reduce((acc: any, r) => {
+    if (r.q10 && r.q10[0]) {
+      acc[r.q10[0]] = (acc[r.q10[0]] || 0) + 1;
+    }
+    return acc;
+  }, {});
+
+  const bottomFactorCounts = responses.reduce((acc: any, r) => {
+    if (r.q10 && r.q10[r.q10.length - 1]) {
+      const bottom = r.q10[r.q10.length - 1];
+      acc[bottom] = (acc[bottom] || 0) + 1;
+    }
+    return acc;
+  }, {});
+
+  const mostCommonTopFactor = Object.keys(topFactorCounts).sort((a,b) => topFactorCounts[b] - topFactorCounts[a])[0] || "None";
+  const mostCommonBottomFactor = Object.keys(bottomFactorCounts).sort((a,b) => bottomFactorCounts[b] - bottomFactorCounts[a])[0] || "None";
+
+  const archetypeTopFactors = responses.reduce((acc: any, r) => {
+    if (!acc[r.archetype]) acc[r.archetype] = {};
+    if (r.q10 && r.q10[0]) {
+      acc[r.archetype][r.q10[0]] = (acc[r.archetype][r.q10[0]] || 0) + 1;
+    }
+    return acc;
+  }, {});
+
   return (
-    <div className="min-h-screen bg-[#0f0f0f] text-white p-8 font-sans">
+    <div className="min-h-screen bg-black text-white p-8 font-sans tracking-tight-custom">
       <div className="max-w-6xl mx-auto">
-        <div className="flex justify-between items-start mb-12">
+        <div className="flex justify-between items-start mb-16">
           <div>
-            <div className="flex items-center gap-2 mb-2">
-              <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-              <span className="text-xs uppercase tracking-widest text-green-500">Live</span>
+            <div className="flex items-center gap-2 mb-4">
+              <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
+              <span className="text-[10px] uppercase tracking-[0.3em] text-white">Advanced Workforce Intelligence</span>
             </div>
-            <h1 className="text-3xl uppercase tracking-widest font-bold">HR Archetype — Live Results</h1>
+            <h1 className="text-5xl font-serif">HR Analytics Dashboard</h1>
           </div>
-          <div className="text-right text-[#999999] text-xs font-mono">
-            LAST UPDATED: {new Array().length === 0 ? new Date().toLocaleTimeString() : ""}
+          <div className="text-right text-[#444444] text-[10px] font-mono uppercase tracking-widest">
+            SYSTEM_STATUS: OPERATIONAL // {new Date().toLocaleTimeString()}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
-          <div className="bg-white/5 p-8 border border-white/10 flex flex-col items-center justify-center">
-            <div className="text-6xl font-bold mb-2">{totalResponses}</div>
-            <div className="text-[#999999] uppercase tracking-widest text-sm">Total Responses</div>
+        {/* Primary KPIs */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-12">
+          <div className="bg-white/5 p-8 border border-border-subtle flex flex-col items-center justify-center">
+            <div className="text-5xl font-serif mb-2">{totalResponses}</div>
+            <div className="text-[#999999] uppercase tracking-[0.2em] text-[10px]">Total Sample</div>
           </div>
-          <div className="bg-white/5 p-8 border border-white/10 flex flex-col items-center justify-center">
-            <div className="text-6xl font-bold mb-2">{avgTime}s</div>
-            <div className="text-[#999999] uppercase tracking-widest text-sm">Avg. Completion Time</div>
+          <div className="bg-white/5 p-8 border border-border-subtle flex flex-col items-center justify-center">
+            <div className="text-5xl font-serif mb-2">{avgEngagement}</div>
+            <div className="text-[#999999] uppercase tracking-[0.2em] text-[10px]">Avg Engagement Index</div>
+          </div>
+          <div className="bg-white/5 p-8 border border-border-subtle flex flex-col items-center justify-center">
+            <div className="text-5xl font-serif mb-2 text-red-500">{overloadPercent}%</div>
+            <div className="text-[#999999] uppercase tracking-[0.2em] text-[10px]">Overload Index</div>
+          </div>
+          <div className="bg-white/5 p-8 border border-border-subtle flex flex-col items-center justify-center">
+            <div className="text-5xl font-serif mb-2 text-orange-500">{avgStability}%</div>
+            <div className="text-[#999999] uppercase tracking-[0.2em] text-[10px]">Archetype Stability</div>
           </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-12">
-          {/* Archetype Distribution */}
-          <div className="bg-white/5 p-8 border border-white/10">
-            <h2 className="text-sm uppercase tracking-widest text-[#999999] mb-8">Archetype Distribution</h2>
-            <div className="space-y-4">
+          {/* Archetype vs Attrition Matrix */}
+          <div className="bg-white/5 p-10 border border-border-subtle">
+            <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Archetype vs Attrition Matrix</h2>
+            <div className="space-y-6">
               {Object.values(ARCHETYPES).map(a => {
-                const count = archetypeCounts[a.name] || 0;
-                const percent = totalResponses > 0 ? (count / totalResponses) * 100 : 0;
+                const data = archetypeAttrition[a.name] || { total: 0, atRisk: 0 };
+                const percent = data.total > 0 ? (data.atRisk / data.total) * 100 : 0;
                 return (
-                  <div key={a.name} className="relative h-10 bg-white/5 border border-white/10">
-                    <div 
-                      className="absolute top-0 left-0 h-full bg-white transition-all duration-1000"
-                      style={{ width: `${percent}%` }}
-                    />
-                    <div className="absolute inset-0 flex justify-between items-center px-4 mix-blend-difference text-white text-xs font-bold uppercase tracking-wider">
+                  <div key={a.name} className="space-y-2">
+                    <div className="flex justify-between text-[10px] uppercase tracking-widest">
                       <span>{a.name}</span>
-                      <span>{count} ({percent.toFixed(0)}%)</span>
+                      <span className={percent > 50 ? "text-red-500" : "text-[#999999]"}>{percent.toFixed(0)}% Attrition Intent</span>
+                    </div>
+                    <div className="h-2 bg-white/5 border border-border-subtle overflow-hidden">
+                      <motion.div 
+                        initial={{ width: 0 }}
+                        animate={{ width: `${percent}%` }}
+                        className={`h-full ${percent > 50 ? "bg-red-500" : "bg-white"}`}
+                      />
                     </div>
                   </div>
                 );
@@ -231,92 +329,144 @@ const Dashboard = () => {
             </div>
           </div>
 
-          {/* Attrition Intent */}
-          <div className="bg-white/5 p-8 border border-white/10 flex flex-col items-center justify-center text-center">
-            <h2 className="text-sm uppercase tracking-widest text-[#999999] mb-8">Attrition Intent</h2>
-            <div className="text-8xl font-black mb-4">{attritionPercent}%</div>
-            <p className="text-[#999999] max-w-[300px] uppercase tracking-widest text-sm leading-relaxed">
-              Have considered quitting in the past 12 months
+          {/* Blocked Talent Detector */}
+          <div className="bg-white/5 p-10 border border-border-subtle flex flex-col items-center justify-center text-center">
+            <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Blocked Talent Detector</h2>
+            <div className="text-9xl font-serif mb-6">{mismatchPercent}%</div>
+            <p className="text-[#999999] max-w-[350px] uppercase tracking-[0.2em] text-xs leading-relaxed font-sans">
+              High Motivation + Low Output Hours<br/>
+              <span className="text-white font-bold mt-2 block">Potential workforce underutilization</span>
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
-          {/* Motivation Breakdown */}
-          <div className="bg-white/5 p-8 border border-white/10">
-            <h2 className="text-sm uppercase tracking-widest text-[#999999] mb-8">Q1 Motivation</h2>
-            <div className="space-y-4">
-              {["Almost always", "Often", "Sometimes", "Rarely"].map(label => {
-                const count = q1Counts[label] || 0;
-                const percent = totalResponses > 0 ? (count / totalResponses) * 100 : 0;
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-16">
+          {/* Driver Sensitivity Heatmap */}
+          <div className="bg-white/5 p-10 border border-border-subtle col-span-2">
+            <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Driver Sensitivity Heatmap</h2>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              {Object.values(ARCHETYPES).map(a => {
+                const topFactorsForThisArchetype = archetypeTopFactors[a.name] || {};
+                const topFactor = Object.keys(topFactorsForThisArchetype).sort((x,y) => topFactorsForThisArchetype[y] - topFactorsForThisArchetype[x])[0] || "N/A";
                 return (
-                  <div key={label} className="flex items-center justify-between">
-                    <span className="text-xs uppercase tracking-wider">{label}</span>
-                    <div className="flex items-center gap-4 flex-grow ml-4">
-                      <div className="h-1 bg-white/10 flex-grow">
-                        <div className="h-full bg-white" style={{ width: `${percent}%` }} />
-                      </div>
-                      <span className="text-xs font-mono w-8 text-right">{percent.toFixed(0)}%</span>
-                    </div>
+                  <div key={a.name} className="p-4 border border-border-subtle bg-white/[0.02] flex flex-col justify-between min-h-[120px]">
+                    <div className="text-[9px] uppercase tracking-widest text-[#666666] mb-4">{a.name}</div>
+                    <div className="text-xs font-bold uppercase tracking-tight-custom text-white">{topFactor}</div>
                   </div>
                 );
               })}
             </div>
           </div>
 
-          {/* Motivation Type */}
-          <div className="bg-white/5 p-8 border border-white/10">
-            <h2 className="text-sm uppercase tracking-widest text-[#999999] mb-8">Q6 Motivator</h2>
-            <div className="space-y-4">
-              {Object.keys(motivationCounts).sort((a,b) => motivationCounts[b] - motivationCounts[a]).map(label => {
-                const count = motivationCounts[label];
-                const percent = totalResponses > 0 ? (count / totalResponses) * 100 : 0;
-                return (
-                  <div key={label} className="flex flex-col gap-1">
-                    <div className="flex justify-between text-[10px] uppercase tracking-widest text-[#999999]">
-                      <span className="truncate max-w-[200px]">{label}</span>
-                      <span>{count}</span>
+          {/* Tracking Acceptance Segmentation */}
+          <div className="bg-white/5 p-10 border border-border-subtle">
+            <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Tracking Comfort Segmentation</h2>
+            <div className="space-y-6">
+              {/* By Motivation */}
+              <div className="grid grid-cols-2 gap-4 border-b border-white/5 pb-6">
+                {["Intrinsic", "Extrinsic"].map(type => {
+                  const filtered = responses.filter(r => {
+                    const isIntrinsic = ["Meaning - doing work that actually matters", "Learning and getting better at something"].includes(r.q6);
+                    return type === "Intrinsic" ? isIntrinsic : !isIntrinsic;
+                  });
+                  const avg = filtered.length > 0 
+                    ? (filtered.reduce((acc, r) => acc + (r.q12 || 0), 0) / filtered.length).toFixed(1)
+                    : 0;
+                  return (
+                    <div key={type} className="flex flex-col items-center">
+                      <div className="text-2xl font-serif mb-1">{avg}</div>
+                      <div className="text-[8px] uppercase tracking-widest text-[#666666]">{type}</div>
                     </div>
-                    <div className="h-1 bg-white/10 w-full">
-                      <div className="h-full bg-white" style={{ width: `${percent}%` }} />
+                  );
+                })}
+              </div>
+              {/* By Risk */}
+              <div className="grid grid-cols-2 gap-4 pt-2">
+                {["At Risk", "Stable"].map(type => {
+                  const filtered = responses.filter(r => {
+                    const isAtRisk = r.q4 === "I have";
+                    return type === "At Risk" ? isAtRisk : !isAtRisk;
+                  });
+                  const avg = filtered.length > 0 
+                    ? (filtered.reduce((acc, r) => acc + (r.q12 || 0), 0) / filtered.length).toFixed(1)
+                    : 0;
+                  return (
+                    <div key={type} className="flex flex-col items-center">
+                      <div className="text-2xl font-serif mb-1">{avg}</div>
+                      <div className="text-[8px] uppercase tracking-widest text-[#666666]">{type}</div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Tracking Comfort */}
-          <div className="bg-white/5 p-8 border border-white/10 flex flex-col items-center justify-center">
-            <h2 className="text-sm uppercase tracking-widest text-[#999999] mb-8">Tracking Comfort</h2>
-            <div className="text-6xl font-bold mb-4">{avgTracking}</div>
-            <div className="flex gap-1 w-full max-w-[200px]">
-              {[1,2,3,4,5].map(n => {
-                const count = responses.filter(r => r.q12 === n).length;
-                const percent = totalResponses > 0 ? (count / totalResponses) * 100 : 0;
-                return (
-                  <div key={n} className="flex-grow flex flex-col items-center gap-2">
-                    <div className="w-full bg-white/10 h-20 relative">
-                      <div className="absolute bottom-0 left-0 w-full bg-white" style={{ height: `${percent}%` }} />
-                    </div>
-                    <span className="text-[10px] text-[#999999]">{n}</span>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
 
+        {/* Performance Constraint Map */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-16">
+          <div className="bg-white/5 p-10 border border-border-subtle">
+            <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Performance Constraint Map</h2>
+            <div className="grid grid-cols-2 gap-12">
+              <div className="text-center">
+                <div className="text-[10px] uppercase tracking-[0.2em] text-red-500 mb-4">Primary Constraint</div>
+                <div className="text-2xl font-serif mb-2">{mostCommonTopFactor}</div>
+                <div className="text-[9px] text-[#666666] uppercase tracking-widest">Highest performance sensitivity</div>
+              </div>
+              <div className="text-center">
+                <div className="text-[10px] uppercase tracking-[0.2em] text-green-500 mb-4">Lowest Sensitivity</div>
+                <div className="text-2xl font-serif mb-2">{mostCommonBottomFactor}</div>
+                <div className="text-[9px] text-[#666666] uppercase tracking-widest">Potential over-investment area</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Silent Burnout Detector */}
+          <div className="bg-white/5 p-10 border border-border-subtle flex flex-col items-center justify-center text-center">
+            <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Silent Burnout Risk</h2>
+            <div className="text-9xl font-serif mb-6 text-orange-500">{burnoutPercent}%</div>
+            <p className="text-[#999999] max-w-[350px] uppercase tracking-[0.2em] text-xs leading-relaxed font-sans">
+              High Engagement + Low Time Sufficiency + Workload Driver<br/>
+              <span className="text-white font-bold mt-2 block">High performers at immediate risk</span>
+            </p>
+          </div>
+        </div>
+
+        {/* Original Distribution for context */}
+        <div className="bg-white/5 p-10 border border-border-subtle mb-16">
+          <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Global Archetype Distribution</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-6">
+            {Object.values(ARCHETYPES).map(a => {
+              const count = archetypeCounts[a.name] || 0;
+              const percent = totalResponses > 0 ? (count / totalResponses) * 100 : 0;
+              return (
+                <div key={a.name} className="flex items-center justify-between">
+                  <span className="text-[10px] uppercase tracking-widest font-sans w-48 truncate">{a.name}</span>
+                  <div className="flex items-center gap-6 flex-grow ml-6">
+                    <div className="h-[1px] bg-white/10 flex-grow">
+                      <motion.div 
+                        initial={{ width: 0 }}
+                        animate={{ width: `${percent}%` }}
+                        className="h-full bg-white" 
+                      />
+                    </div>
+                    <span className="text-[10px] font-mono w-8 text-right">{percent.toFixed(0)}%</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Open Text Feed */}
-        <div className="bg-white/5 p-8 border border-white/10">
-          <h2 className="text-sm uppercase tracking-widest text-[#999999] mb-8">Live Feedback Feed</h2>
-          <div className="space-y-4">
+        <div className="bg-white/5 p-10 border border-border-subtle">
+          <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Live Qualitative Insights</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {responses.filter(r => r.q13 && r.q13.trim()).slice(0, 10).map(r => (
               <motion.div 
                 key={r.id}
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                className="p-6 border border-white/10 bg-white/[0.02] text-sm leading-relaxed"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="p-8 border border-border-subtle bg-white/[0.02] text-sm leading-relaxed font-serif italic"
               >
                 "{r.q13}"
               </motion.div>
@@ -325,6 +475,93 @@ const Dashboard = () => {
         </div>
       </div>
     </div>
+  );
+};
+
+const LiveStatsTicker = () => {
+  const [stats, setStats] = useState<{ name: string; percent: number }[]>([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+
+  useEffect(() => {
+    const q = query(collection(db, "responses"));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const counts: { [key: string]: number } = {};
+      snapshot.docs.forEach(doc => {
+        const arch = doc.data().archetype;
+        if (arch) counts[arch] = (counts[arch] || 0) + 1;
+      });
+      const total = snapshot.docs.length;
+      const calculatedStats = Object.values(ARCHETYPES).map(a => ({
+        name: a.name,
+        percent: total > 0 ? Math.round(((counts[a.name] || 0) / total) * 100) : 0
+      }));
+      setStats(calculatedStats);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (stats.length === 0) return;
+    const interval = setInterval(() => {
+      setCurrentIndex((prev) => (prev + 1) % stats.length);
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [stats]);
+
+  if (stats.length === 0) return null;
+
+  return (
+    <div className="w-full mt-12 pt-8 border-t border-border-subtle h-20 flex items-center justify-center overflow-hidden">
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={currentIndex}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -10 }}
+          transition={{ duration: 0.5 }}
+          className="text-[10px] italic text-[#999999] tracking-[0.2em] font-serif"
+        >
+          {stats[currentIndex].percent}% of others are <span className="text-white font-sans font-bold not-italic tracking-tight-custom">{stats[currentIndex].name}s</span>
+        </motion.div>
+      </AnimatePresence>
+    </div>
+  );
+};
+
+const CalculatingState = () => {
+  const [text, setText] = useState("Analyzing Risk Profile...");
+  const steps = [
+    "Analyzing Risk Profile...",
+    "Mapping Intrinsic Drivers...",
+    "Finalizing Archetype...",
+    "Calibrating Alignment..."
+  ];
+
+  useEffect(() => {
+    let i = 0;
+    const interval = setInterval(() => {
+      i = (i + 1) % steps.length;
+      setText(steps[i]);
+    }, 800);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <ScreenWrapper id="loading">
+      <div className="h-20 flex items-center justify-center">
+        <AnimatePresence mode="wait">
+          <motion.h2 
+            key={text}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="text-xl font-serif italic tracking-wider"
+          >
+            {text}
+          </motion.h2>
+        </AnimatePresence>
+      </div>
+    </ScreenWrapper>
   );
 };
 
@@ -342,8 +579,8 @@ export default function App() {
   });
   const [startTime, setStartTime] = useState<number>(0);
   const [loadingResult, setLoadingResult] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showMicroFeedback, setShowMicroFeedback] = useState(false);
 
   const handleFirestoreError = (error: unknown, operationType: string, path: string | null) => {
     const msg = error instanceof Error ? error.message : String(error);
@@ -370,8 +607,8 @@ export default function App() {
     // Filter out screens that are skipped
     const activeQScreens = qScreens.filter(s => {
       if (s === 'q5' && state.q4 !== "I have") return false;
-      if (s === 'q7' && !["Meaning — doing work that actually matters", "Learning and getting better at something"].includes(state.q6)) return false;
-      if (s === 'q8' && ["Meaning — doing work that actually matters", "Learning and getting better at something"].includes(state.q6)) return false;
+      if (s === 'q7' && !["Meaning - doing work that actually matters", "Learning and getting better at something"].includes(state.q6)) return false;
+      if (s === 'q8' && ["Meaning - doing work that actually matters", "Learning and getting better at something"].includes(state.q6)) return false;
       return true;
     });
     return activeQScreens.indexOf(screen) + 1;
@@ -398,7 +635,7 @@ export default function App() {
       return;
     }
     if (key === 'q6') {
-      if (["Meaning — doing work that actually matters", "Learning and getting better at something"].includes(value)) setScreen('q7');
+      if (["Meaning - doing work that actually matters", "Learning and getting better at something"].includes(value)) setScreen('q7');
       else setScreen('q8');
       return;
     }
@@ -410,10 +647,78 @@ export default function App() {
     setLoadingResult(true);
     
     try {
-      const engagement = ["Almost always", "Often"].includes(state.q1) ? "high" : "low";
-      const risk = state.q4 === "I have" ? "atrisk" : "safe";
-      const motivation = ["Meaning — doing work that actually matters", "Learning and getting better at something"].includes(state.q6) ? "intrinsic" : "extrinsic";
+      // 1. Engagement Index (0-8)
+      const motivationMap: { [key: string]: number } = { "Almost always": 3, "Often": 2, "Sometimes": 1, "Rarely": 0 };
+      const hoursMap: { [key: string]: number } = { "6+ hours": 3, "4–6 hours": 2, "2–4 hours": 1, "Less than 2 hours": 0 };
+      const triggerMap: { [key: string]: number } = { "Under pressure": 2, "With structure": 2, "When I'm curious": 2, "When I'm rested": 1 };
       
+      const engagementIndex = (motivationMap[state.q1] || 0) + (hoursMap[state.q3] || 0) + (triggerMap[state.q9] || 0);
+      const engagement = engagementIndex >= 5 ? "high" : "low";
+
+      // 2. Attrition Risk Score (Weighted)
+      let attritionRiskScore = 0;
+      if (state.q4 === "I have") attritionRiskScore += 3;
+      if (state.q5 === "The pressure became unsustainable") attritionRiskScore += 2;
+      if (state.q5 === "No growth or forward movement") attritionRiskScore += 2;
+      if (state.q2 === "Pressure and stress") attritionRiskScore += 1;
+      if (state.q11["I felt stretched but not overwhelmed"] === "Rarely") attritionRiskScore += 2;
+      
+      const risk = attritionRiskScore >= 4 ? "atrisk" : "safe";
+
+      // 3. Motivation Score (Intrinsic vs Extrinsic)
+      let motivationScore = 0;
+      const intrinsicQ6 = ["Meaning - doing work that actually matters", "Learning and getting better at something"];
+      if (intrinsicQ6.includes(state.q6)) motivationScore += 2;
+      else motivationScore -= 2;
+
+      if (state.q7 === "Doing work that has real impact") motivationScore += 1;
+      if (state.q7 === "Growing as a person") motivationScore += 1;
+      if (state.q7 === "Both equally") motivationScore += 2;
+
+      if (state.q8 === "Long-term - I can wait for something bigger") motivationScore += 1;
+      if (state.q8 === "Fast - I want to see results quickly") motivationScore -= 1;
+
+      const motivation = motivationScore > 0 ? "intrinsic" : "extrinsic";
+      
+      // 4. Overload Index
+      let overloadIndex = 0;
+      if (state.q11["I had enough time to do good work"] === "Rarely") overloadIndex += 1;
+      if (state.q11["I felt stretched but not overwhelmed"] === "Rarely") overloadIndex += 1;
+      if (state.q2 === "Managing workload and time") overloadIndex += 1;
+      if (state.q5 === "The pressure became unsustainable") overloadIndex += 1;
+
+      // 5. Confidence Score
+      let confidenceScore = 0;
+      // Q1 vs Q3 alignment
+      if ((engagementIndex >= 5 && (hoursMap[state.q3] || 0) >= 2) || (engagementIndex < 5 && (hoursMap[state.q3] || 0) < 2)) confidenceScore += 25;
+      // Q11 output match effort vs Q10 ranking consistency
+      if (state.q11["My output matched my effort"] === "Often" && !["Workload level", "Having the right tools"].includes(state.q10[0])) confidenceScore += 25;
+      if (state.q11["My output matched my effort"] === "Rarely" && ["Workload level", "Having the right tools"].includes(state.q10[0])) confidenceScore += 25;
+      // Q9 vs Q10
+      if (state.q9 === "Under pressure" && state.q10[0] === "Workload level") confidenceScore += 25;
+      if (state.q9 === "With structure" && state.q10[0] === "How much autonomy I have") confidenceScore += 25;
+      // Base confidence
+      confidenceScore += 25;
+
+      // 6. Silent Burnout Detector
+      const burnoutRisk = engagement === "high" && (hoursMap[state.q3] || 0) >= 2 && state.q10[0] === "Workload level" && state.q11["I had enough time to do good work"] === "Rarely";
+
+      // 7. Archetype Stability Score (0-100)
+      let stabilityScore = 0;
+      // Motivator vs Top Driver alignment
+      const motivator = state.q6;
+      const topDriver = state.q10[0];
+      if (motivator.includes("Meaning") && (topDriver === "How much autonomy I have" || topDriver === "Quality of leadership")) stabilityScore += 30;
+      if (motivator.includes("goals") && topDriver === "Workload level") stabilityScore += 30;
+      if (motivator.includes("recognized") && topDriver === "Quality of leadership") stabilityScore += 30;
+      if (motivator.includes("Learning") && topDriver === "Having the right tools") stabilityScore += 30;
+      
+      // Output Match Effort vs Top Driver
+      if (state.q11["My output matched my effort"] === "Often" && !["Workload level", "Having the right tools"].includes(topDriver)) stabilityScore += 30;
+      
+      // Engagement vs Output Hours
+      if ((engagement === "high" && (hoursMap[state.q3] || 0) >= 2) || (engagement === "low" && (hoursMap[state.q3] || 0) < 2)) stabilityScore += 40;
+
       const key = `${engagement}+${risk}+${motivation}`;
       const archetypeData = ARCHETYPES[key];
       
@@ -422,10 +727,61 @@ export default function App() {
       }
       
       const archetype = archetypeData.name;
-      
+      const topFactor = state.q10[0];
+      const bottomFactor = state.q10[state.q10.length - 1];
+
+      // 7. Latent Subtype Detection
+      let subtype = "";
+      if (topFactor === "Workload level" && state.q11["I had enough time to do good work"] === "Rarely" && state.q11["My output matched my effort"] === "Rarely") {
+        subtype = "Structural Overload";
+      } else if (topFactor === "Quality of leadership" && state.q11["I felt stretched but not overwhelmed"] === "Rarely" && state.q6 === "Being recognized for my work") {
+        subtype = "Visibility-Friction";
+      } else if (topFactor === "Having the right tools" && state.q11["My output matched my effort"] === "Rarely" && state.q9 === "When I'm curious") {
+        subtype = "System-Friction";
+      } else if (archetype === "The Frustrated Visionary") {
+        if (topFactor === "How much autonomy I have") subtype = "Control-constrained";
+        else if (topFactor === "Quality of leadership") subtype = "Leadership-blocked";
+        else subtype = "System-stalled";
+      } else if (archetype === "The Purposeful Driver") {
+        if (topFactor === "Workload level") subtype = "High-velocity";
+        else subtype = "Mission-aligned";
+      } else if (archetype === "The Exit Risk") {
+        if (topFactor === "Quality of leadership") subtype = "Trust-depleted";
+        else subtype = "Incentive-broken";
+      } else {
+        subtype = topFactor.split(' ').slice(-1)[0] + "-sensitive";
+      }
+
+      // Insights logic
+      let alignmentInsight = "";
+      if (topFactor === "Workload level") {
+        const timeRating = state.q11["I had enough time to do good work"];
+        if (timeRating === "Rarely") {
+          alignmentInsight = "You've correctly identified workload as your biggest driver - and it's currently misaligned.";
+        } else if (timeRating === "Often") {
+          alignmentInsight = "Your primary driver (workload) is currently well-managed, providing a stable foundation.";
+        }
+      } else if (topFactor === "Having the right tools") {
+        const outputRating = state.q11["My output matched my effort"];
+        if (outputRating === "Rarely") {
+          alignmentInsight = "You feel your tools are your biggest lever, but they are currently creating friction in your output.";
+        }
+      }
+
       const finalState = {
         ...state,
         archetype,
+        subtype,
+        topFactor,
+        bottomFactor,
+        alignmentInsight,
+        engagementIndex,
+        attritionRiskScore,
+        motivationScore,
+        confidenceScore,
+        overloadIndex,
+        burnoutRisk,
+        stabilityScore,
         timestamp: serverTimestamp(),
         completionSeconds: Math.floor((Date.now() - startTime) / 1000)
       };
@@ -436,28 +792,29 @@ export default function App() {
         handleFirestoreError(e, "create", "responses");
       }
 
-      setState(prev => ({ ...prev, archetype }));
+      setState(prev => ({ 
+        ...prev, 
+        archetype, 
+        subtype, 
+        topFactor, 
+        bottomFactor, 
+        alignmentInsight,
+        engagementIndex,
+        attritionRiskScore,
+        motivationScore,
+        confidenceScore,
+        overloadIndex,
+        burnoutRisk,
+        stabilityScore
+      }));
       setLoadingResult(false);
       setScreen('results');
     } catch (e) {
       console.error(`Error in calculateArchetype: ${e instanceof Error ? e.message : String(e)}`);
-      // Even if saving fails, show results to the user
-      const engagement = ["Almost always", "Often"].includes(state.q1) ? "high" : "low";
-      const risk = state.q4 === "I have" ? "atrisk" : "safe";
-      const motivation = ["Meaning — doing work that actually matters", "Learning and getting better at something"].includes(state.q6) ? "intrinsic" : "extrinsic";
-      const key = `${engagement}+${risk}+${motivation}`;
-      const archetype = ARCHETYPES[key]?.name || "The Purposeful Driver";
-      
-      setState(prev => ({ ...prev, archetype }));
+      // Fallback
       setLoadingResult(false);
       setScreen('results');
     }
-  };
-
-  const shareResult = () => {
-    navigator.clipboard.writeText(window.location.href);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   };
 
   if (view === 'dashboard') return (
@@ -487,23 +844,24 @@ export default function App() {
       <AnimatePresence mode="wait">
         {screen === 'welcome' && (
           <ScreenWrapper id="welcome">
-            <div className="text-[#999999] text-xs uppercase tracking-[0.2em] mb-8">MBA HR Analytics — Live Data Collection</div>
-            <h1 className="text-4xl md:text-5xl font-bold mb-6 leading-tight">Most companies are already profiling their employees.</h1>
-            <p className="text-xl text-[#999999] mb-8">8 questions. Find out which HR archetype you are — and what that means for how you work.</p>
-            <p className="text-sm text-[#999999] mb-12">Anonymous. Takes 2 minutes. Your answers feed a live presentation.</p>
-            <button 
+            <div className="text-[#999999] text-[10px] uppercase tracking-[0.3em] mb-8 font-sans tracking-tight-custom">MBA HR Analytics - Live Data Collection</div>
+            <h1 className="text-4xl md:text-5xl font-serif mb-6 leading-tight">Most companies are already profiling their employees.</h1>
+            <p className="text-lg text-[#999999] mb-8 font-sans tracking-tight-custom">8 questions. Find out which HR archetype you are - and what that means for how you work.</p>
+            <p className="text-xs text-[#999999] mb-12 font-sans tracking-tight-custom">Anonymous. Takes 2 minutes. Your answers feed a live presentation.</p>
+            <motion.button 
+              whileTap={{ scale: 0.98 }}
               onClick={handleStart}
-              className="bg-white text-black px-10 py-5 uppercase tracking-[0.2em] font-bold text-lg hover:scale-105 transition-transform"
+              className="bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm hover:bg-off-white transition-colors font-sans tracking-tight-custom"
             >
               Find out →
-            </button>
+            </motion.button>
           </ScreenWrapper>
         )}
 
         {screen === 'q1' && (
           <ScreenWrapper id="q1">
             <QuestionHeader current={1} total={totalExpectedQuestions} />
-            <h2 className="text-3xl font-bold mb-12">How often do you feel genuinely motivated in your work or studies?</h2>
+            <h2 className="text-3xl font-serif mb-12">How often do you feel genuinely motivated in your work or studies?</h2>
             <div className="w-full">
               <AnswerTile text="Almost always" onClick={() => handleAnswer('q1', 'Almost always', 'q2')} />
               <AnswerTile text="Often" onClick={() => handleAnswer('q1', 'Often', 'q2')} />
@@ -516,7 +874,7 @@ export default function App() {
         {screen === 'q2' && (
           <ScreenWrapper id="q2">
             <QuestionHeader current={2} total={totalExpectedQuestions} />
-            <h2 className="text-3xl font-bold mb-12">What's your biggest day-to-day challenge?</h2>
+            <h2 className="text-3xl font-serif mb-12">What's your biggest day-to-day challenge?</h2>
             <div className="w-full">
               <AnswerTile text="Staying focused / avoiding distraction" onClick={() => handleAnswer('q2', 'Staying focused / avoiding distraction', 'q3')} />
               <AnswerTile text="Managing workload and time" onClick={() => handleAnswer('q2', 'Managing workload and time', 'q3')} />
@@ -529,7 +887,7 @@ export default function App() {
         {screen === 'q3' && (
           <ScreenWrapper id="q3">
             <QuestionHeader current={3} total={totalExpectedQuestions} />
-            <h2 className="text-3xl font-bold mb-12">On a typical day, how many hours of genuinely productive work do you get in?</h2>
+            <h2 className="text-3xl font-serif mb-12">On a typical day, how many hours of genuinely productive work do you get in?</h2>
             <div className="w-full">
               <AnswerTile text="Less than 2 hours" onClick={() => handleAnswer('q3', 'Less than 2 hours', 's1')} />
               <AnswerTile text="2–4 hours" onClick={() => handleAnswer('q3', '2–4 hours', 's1')} />
@@ -541,18 +899,24 @@ export default function App() {
 
         {screen === 's1' && (
           <ScreenWrapper id="s1">
-            <div className="text-[#999999] text-xs uppercase tracking-[0.2em] mb-8">DATA POINT</div>
-            <p className="text-2xl italic leading-relaxed max-w-[400px] mb-12">
+            <div className="text-[#999999] text-[10px] uppercase tracking-[0.3em] mb-8 font-sans tracking-tight-custom">DATA POINT</div>
+            <p className="text-2xl font-serif italic leading-relaxed mb-12">
               "Three questions in. A real HR system has already assigned you a risk score based on exactly what you just answered. Motivation frequency. Challenge type. Output hours. The next questions determine which archetype you land on."
             </p>
-            <button onClick={() => setScreen('q4')} className="bg-white text-black px-10 py-5 uppercase tracking-[0.2em] font-bold">Continue →</button>
+            <motion.button 
+              whileTap={{ scale: 0.98 }}
+              onClick={() => setScreen('q4')} 
+              className="bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm font-sans tracking-tight-custom"
+            >
+              Continue →
+            </motion.button>
           </ScreenWrapper>
         )}
 
         {screen === 'q4' && (
           <ScreenWrapper id="q4">
             <QuestionHeader current={4} total={totalExpectedQuestions} />
-            <h2 className="text-3xl font-bold mb-12">Have you seriously considered quitting something — a job, course, or program — in the past 12 months?</h2>
+            <h2 className="text-3xl font-serif mb-12">Have you seriously considered quitting something - a job, course, or program - in the past 12 months?</h2>
             <div className="grid grid-cols-2 gap-4 w-full">
               <AnswerTile text="I have" onClick={() => handleAnswer('q4', 'I have', 'q5')} />
               <AnswerTile text="I haven't" onClick={() => handleAnswer('q4', 'I haven\'t', 's2')} />
@@ -563,7 +927,7 @@ export default function App() {
         {screen === 'q5' && (
           <ScreenWrapper id="q5">
             <QuestionHeader current={5} total={totalExpectedQuestions} />
-            <h2 className="text-3xl font-bold mb-12">What was mainly driving it?</h2>
+            <h2 className="text-3xl font-serif mb-12">What was mainly driving it?</h2>
             <div className="w-full">
               <AnswerTile text="The pressure became unsustainable" onClick={() => handleAnswer('q5', 'The pressure became unsustainable', 's2')} />
               <AnswerTile text="I felt unseen or unsupported" onClick={() => handleAnswer('q5', 'I felt unseen or unsupported', 's2')} />
@@ -575,23 +939,29 @@ export default function App() {
 
         {screen === 's2' && (
           <ScreenWrapper id="s2">
-            <div className="text-[#999999] text-xs uppercase tracking-[0.2em] mb-8">DATA POINT</div>
-            <p className="text-2xl italic leading-relaxed max-w-[400px] mb-12">
+            <div className="text-[#999999] text-[10px] uppercase tracking-[0.3em] mb-8 font-sans tracking-tight-custom">DATA POINT</div>
+            <p className="text-2xl font-serif italic leading-relaxed mb-12">
               "Attrition intent is the most expensive metric in HR analytics. Replacing one employee costs between 50% and 200% of their annual salary. Most companies don't see it coming until the resignation letter arrives. Predictive models catch it an average of 6 months earlier."
             </p>
-            <button onClick={() => setScreen('q6')} className="bg-white text-black px-10 py-5 uppercase tracking-[0.2em] font-bold">Continue →</button>
+            <motion.button 
+              whileTap={{ scale: 0.98 }}
+              onClick={() => setScreen('q6')} 
+              className="bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm font-sans tracking-tight-custom"
+            >
+              Continue →
+            </motion.button>
           </ScreenWrapper>
         )}
 
         {screen === 'q6' && (
           <ScreenWrapper id="q6">
             <QuestionHeader current={state.q4 === "I have" ? 6 : 5} total={totalExpectedQuestions} />
-            <h2 className="text-3xl font-bold mb-12">What motivates you most right now?</h2>
+            <h2 className="text-3xl font-serif mb-12">What motivates you most right now?</h2>
             <div className="w-full">
               <AnswerTile text="Hitting goals / winning" onClick={() => handleAnswer('q6', 'Hitting goals / winning', 'q8')} />
               <AnswerTile text="Being recognized for my work" onClick={() => handleAnswer('q6', 'Being recognized for my work', 'q8')} />
               <AnswerTile text="Financial reward or grades" onClick={() => handleAnswer('q6', 'Financial reward or grades', 'q8')} />
-              <AnswerTile text="Meaning — doing work that actually matters" onClick={() => handleAnswer('q6', 'Meaning — doing work that actually matters', 'q7')} />
+              <AnswerTile text="Meaning - doing work that actually matters" onClick={() => handleAnswer('q6', 'Meaning - doing work that actually matters', 'q7')} />
               <AnswerTile text="Learning and getting better at something" onClick={() => handleAnswer('q6', 'Learning and getting better at something', 'q7')} />
             </div>
           </ScreenWrapper>
@@ -600,7 +970,7 @@ export default function App() {
         {screen === 'q7' && (
           <ScreenWrapper id="q7">
             <QuestionHeader current={state.q4 === "I have" ? 7 : 6} total={totalExpectedQuestions} />
-            <h2 className="text-3xl font-bold mb-12">Right now do you care more about growing as a person, or doing work that has real impact?</h2>
+            <h2 className="text-3xl font-serif mb-12">Right now do you care more about growing as a person, or doing work that has real impact?</h2>
             <div className="w-full">
               <AnswerTile text="Growing as a person" onClick={() => handleAnswer('q7', 'Growing as a person', 's3')} />
               <AnswerTile text="Doing work that has real impact" onClick={() => handleAnswer('q7', 'Doing work that has real impact', 's3')} />
@@ -612,45 +982,67 @@ export default function App() {
         {screen === 'q8' && (
           <ScreenWrapper id="q8">
             <QuestionHeader current={state.q4 === "I have" ? 7 : 6} total={totalExpectedQuestions} />
-            <h2 className="text-3xl font-bold mb-12">How do you prefer your rewards?</h2>
+            <h2 className="text-3xl font-serif mb-12">How do you prefer your rewards?</h2>
             <div className="w-full">
-              <AnswerTile text="Fast — I want to see results quickly" onClick={() => handleAnswer('q8', 'Fast — I want to see results quickly', 's3')} />
-              <AnswerTile text="Long-term — I can wait for something bigger" onClick={() => handleAnswer('q8', 'Long-term — I can wait for something bigger', 's3')} />
+              <AnswerTile text="Fast - I want to see results quickly" onClick={() => handleAnswer('q8', 'Fast - I want to see results quickly', 's3')} />
+              <AnswerTile text="Long-term - I can wait for something bigger" onClick={() => handleAnswer('q8', 'Long-term - I can wait for something bigger', 's3')} />
             </div>
           </ScreenWrapper>
         )}
 
         {screen === 's3' && (
           <ScreenWrapper id="s3">
-            <div className="text-[#999999] text-xs uppercase tracking-[0.2em] mb-8">DATA POINT</div>
-            <p className="text-2xl italic leading-relaxed max-w-[400px] mb-12">
+            <div className="text-[#999999] text-[10px] uppercase tracking-[0.3em] mb-8 font-sans tracking-tight-custom">DATA POINT</div>
+            <p className="text-2xl font-serif italic leading-relaxed mb-12">
               "Motivation type predicts how someone responds to pressure, feedback, and change more accurately than any performance score. It also determines how a company should manage, reward, and retain you. Last question before your archetype is revealed."
             </p>
-            <button onClick={() => setScreen('q9')} className="bg-white text-black px-10 py-5 uppercase tracking-[0.2em] font-bold">Continue →</button>
+            <motion.button 
+              whileTap={{ scale: 0.98 }}
+              onClick={() => setScreen('q9')} 
+              className="bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm font-sans tracking-tight-custom"
+            >
+              Continue →
+            </motion.button>
           </ScreenWrapper>
         )}
 
         {screen === 'q9' && (
           <ScreenWrapper id="q9">
             <QuestionHeader current={state.q4 === "I have" ? 9 : 8} total={totalExpectedQuestions} />
-            <h2 className="text-3xl font-bold mb-12">When do you actually perform at your best?</h2>
+            <h2 className="text-3xl font-serif mb-12">When do you actually perform at your best?</h2>
             <div className="grid grid-cols-2 gap-4 w-full">
-              <button onClick={() => handleAnswer('q9', 'Under pressure', 'q10')} className="border border-white p-8 flex flex-col items-center gap-4 hover:bg-white hover:text-black transition-colors uppercase tracking-widest text-xs">
-                <Zap size={32} />
+              <motion.button 
+                whileTap={{ scale: 0.98 }}
+                onClick={() => handleAnswer('q9', 'Under pressure', 'q10')} 
+                className="border border-border-subtle p-8 flex flex-col items-center gap-4 hover:bg-white hover:text-black transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] uppercase tracking-tight-custom text-[10px] font-sans"
+              >
+                <Zap size={24} />
                 <span>Under pressure<br/><span className="opacity-50 lowercase">deadlines activate me</span></span>
-              </button>
-              <button onClick={() => handleAnswer('q9', 'With structure', 'q10')} className="border border-white p-8 flex flex-col items-center gap-4 hover:bg-white hover:text-black transition-colors uppercase tracking-widest text-xs">
-                <ClipboardList size={32} />
+              </motion.button>
+              <motion.button 
+                whileTap={{ scale: 0.98 }}
+                onClick={() => handleAnswer('q9', 'With structure', 'q10')} 
+                className="border border-border-subtle p-8 flex flex-col items-center gap-4 hover:bg-white hover:text-black transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] uppercase tracking-tight-custom text-[10px] font-sans"
+              >
+                <ClipboardList size={24} />
                 <span>With structure<br/><span className="opacity-50 lowercase">I need a clear system</span></span>
-              </button>
-              <button onClick={() => handleAnswer('q9', 'When I\'m curious', 'q10')} className="border border-white p-8 flex flex-col items-center gap-4 hover:bg-white hover:text-black transition-colors uppercase tracking-widest text-xs">
-                <Search size={32} />
+              </motion.button>
+              <motion.button 
+                whileTap={{ scale: 0.98 }}
+                onClick={() => handleAnswer('q9', 'When I\'m curious', 'q10')} 
+                className="border border-border-subtle p-8 flex flex-col items-center gap-4 hover:bg-white hover:text-black transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] uppercase tracking-tight-custom text-[10px] font-sans"
+              >
+                <Search size={24} />
                 <span>When I'm curious<br/><span className="opacity-50 lowercase">interest drives output</span></span>
-              </button>
-              <button onClick={() => handleAnswer('q9', 'When I\'m rested', 'q10')} className="border border-white p-8 flex flex-col items-center gap-4 hover:bg-white hover:text-black transition-colors uppercase tracking-widest text-xs">
-                <Battery size={32} />
+              </motion.button>
+              <motion.button 
+                whileTap={{ scale: 0.98 }}
+                onClick={() => handleAnswer('q9', 'When I\'m rested', 'q10')} 
+                className="border border-border-subtle p-8 flex flex-col items-center gap-4 hover:bg-white hover:text-black transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] uppercase tracking-tight-custom text-[10px] font-sans"
+              >
+                <Battery size={24} />
                 <span>When I'm rested<br/><span className="opacity-50 lowercase">recovery is my fuel</span></span>
-              </button>
+              </motion.button>
             </div>
           </ScreenWrapper>
         )}
@@ -658,38 +1050,72 @@ export default function App() {
         {screen === 'q10' && (
           <ScreenWrapper id="q10">
             <QuestionHeader current={state.q4 === "I have" ? 10 : 9} total={totalExpectedQuestions} />
-            <h2 className="text-2xl font-bold mb-8">Drag to rank what impacts your performance most. Most important at top.</h2>
+            <h2 className="text-2xl font-serif mb-2">Drag to rank what impacts your performance most.</h2>
+            <p className="text-[10px] text-[#999999] mb-8 uppercase tracking-[0.2em] font-sans tracking-tight-custom">↑ Most important at top</p>
+            
             <Reorder.Group axis="y" values={state.q10} onReorder={(newOrder) => setState(prev => ({ ...prev, q10: newOrder }))} className="w-full space-y-2 mb-8">
               {state.q10.map(item => (
-                <Reorder.Item key={item} value={item} className="p-4 border border-white bg-[#0f0f0f] flex items-center gap-4 cursor-grab active:cursor-grabbing">
-                  <GripVertical size={20} className="text-[#999999]" />
-                  <span className="uppercase tracking-widest text-sm">{item}</span>
+                <Reorder.Item 
+                  key={item} 
+                  value={item} 
+                  className="p-6 border border-border-subtle bg-black flex items-center gap-4 cursor-grab active:cursor-grabbing active:scale-[1.02] active:shadow-xl active:shadow-white/5 transition-all font-sans tracking-tight-custom"
+                >
+                  <GripVertical size={18} className="text-[#444444]" />
+                  <span className="uppercase tracking-widest text-xs font-medium">{item}</span>
                 </Reorder.Item>
               ))}
             </Reorder.Group>
-            <button onClick={() => setScreen('q11')} className="bg-white text-black px-10 py-5 uppercase tracking-[0.2em] font-bold w-full">Lock in ranking →</button>
+            
+            <div className="text-[10px] text-[#999999] mb-8 uppercase tracking-[0.2em] font-sans tracking-tight-custom">↓ Least important at bottom</div>
+
+            <AnimatePresence>
+              {showMicroFeedback && (
+                <motion.div 
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className="text-xs text-white italic mb-4 font-serif"
+                >
+                  "Most people underestimate how much {state.q10[0].toLowerCase()} affects them."
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <motion.button 
+              whileTap={{ scale: 0.98 }}
+              onClick={() => {
+                setShowMicroFeedback(true);
+                setTimeout(() => {
+                  setShowMicroFeedback(false);
+                  setScreen('q11');
+                }, 2000);
+              }} 
+              className="bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm w-full font-sans tracking-tight-custom"
+            >
+              Lock in ranking →
+            </motion.button>
           </ScreenWrapper>
         )}
 
         {screen === 'q11' && (
           <ScreenWrapper id="q11">
             <QuestionHeader current={state.q4 === "I have" ? 11 : 10} total={totalExpectedQuestions} />
-            <h2 className="text-2xl font-bold mb-8">How true was each of these in the last month?</h2>
-            <div className="w-full space-y-8 mb-12">
+            <h2 className="text-2xl font-serif mb-8">How true was each of these in the last month?</h2>
+            <div className="w-full space-y-10 mb-12">
               {[
                 "My output matched my effort",
                 "I had enough time to do good work",
                 "I felt stretched but not overwhelmed"
               ].map(row => (
                 <div key={row} className="text-left">
-                  <div className="text-xs uppercase tracking-widest text-[#999999] mb-4">{row}</div>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-4 font-sans tracking-tight-custom">{row}</div>
+                  <div className="flex bg-white/5 rounded-full p-1 border border-border-subtle">
                     {["Rarely", "Sometimes", "Often"].map(col => (
                       <button
                         key={col}
                         onClick={() => setState(prev => ({ ...prev, q11: { ...prev.q11, [row]: col } }))}
-                        className={`p-3 border border-white text-[10px] uppercase tracking-widest transition-colors ${
-                          state.q11[row] === col ? 'bg-white text-black' : 'hover:bg-white/10'
+                        className={`flex-1 py-3 rounded-full text-[10px] uppercase tracking-widest transition-all duration-300 font-sans tracking-tight-custom ${
+                          state.q11[row] === col ? 'bg-white text-black shadow-lg' : 'text-[#999999] hover:text-white'
                         }`}
                       >
                         {col}
@@ -699,95 +1125,116 @@ export default function App() {
                 </div>
               ))}
             </div>
-            <button 
+            <motion.button 
+              whileTap={{ scale: 0.98 }}
               disabled={Object.keys(state.q11).length < 3}
               onClick={() => setScreen('q12')} 
-              className={`bg-white text-black px-10 py-5 uppercase tracking-[0.2em] font-bold w-full ${Object.keys(state.q11).length < 3 ? 'opacity-50' : ''}`}
+              className={`bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm w-full font-sans tracking-tight-custom ${Object.keys(state.q11).length < 3 ? 'opacity-50' : ''}`}
             >
               Continue →
-            </button>
+            </motion.button>
           </ScreenWrapper>
         )}
 
         {screen === 'q12' && (
           <ScreenWrapper id="q12">
             <QuestionHeader current={state.q4 === "I have" ? 12 : 11} total={totalExpectedQuestions} />
-            <h2 className="text-2xl font-bold mb-2">How comfortable are you with employers tracking your productivity?</h2>
-            <p className="text-xs text-[#999999] mb-12">(keystrokes, time on tasks, output data)</p>
+            <h2 className="text-2xl font-serif mb-2">How comfortable are you with employers tracking your productivity?</h2>
+            <p className="text-xs text-[#999999] mb-12 font-sans tracking-tight-custom">(keystrokes, time on tasks, output data)</p>
             <div className="flex justify-between w-full mb-8">
               {[1, 2, 3, 4, 5].map(n => (
-                <button
+                <motion.button
+                  whileTap={{ scale: 0.9 }}
                   key={n}
                   onClick={() => setState(prev => ({ ...prev, q12: n }))}
-                  className={`w-16 h-16 border border-white flex items-center justify-center text-xl font-bold transition-colors ${
+                  className={`w-14 h-14 border border-border-subtle flex items-center justify-center text-lg font-serif transition-all duration-300 ${
                     state.q12 === n ? 'bg-white text-black' : 'hover:bg-white/10'
                   }`}
                 >
                   {n}
-                </button>
+                </motion.button>
               ))}
             </div>
-            <div className="flex justify-between w-full text-[10px] uppercase tracking-widest text-[#999999] mb-12">
+            <div className="flex justify-between w-full text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-12 font-sans tracking-tight-custom">
               <span>Hard no</span>
               <span>Completely fine</span>
             </div>
-            <button 
+            <motion.button 
+              whileTap={{ scale: 0.98 }}
               disabled={state.q12 === 0}
               onClick={() => setScreen('q13')} 
-              className={`bg-white text-black px-10 py-5 uppercase tracking-[0.2em] font-bold w-full ${state.q12 === 0 ? 'opacity-50' : ''}`}
+              className={`bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm w-full font-sans tracking-tight-custom ${state.q12 === 0 ? 'opacity-50' : ''}`}
             >
               Continue →
-            </button>
+            </motion.button>
           </ScreenWrapper>
         )}
 
         {screen === 'q13' && (
           <ScreenWrapper id="q13">
             <QuestionHeader current={state.q4 === "I have" ? 13 : 12} total={totalExpectedQuestions} />
-            <h2 className="text-2xl font-bold mb-8">One thing that would genuinely change your performance or motivation right now:</h2>
+            <h2 className="text-2xl font-serif mb-8">One thing that would genuinely change your performance or motivation right now:</h2>
             <textarea
-              className="w-full h-40 bg-transparent border border-white p-4 text-white placeholder:text-[#444444] mb-8 outline-none focus:border-white/50"
-              placeholder="Be honest — this is anonymous and the most interesting answer in the form."
+              className="w-full h-40 bg-white/5 border border-border-subtle p-6 text-white placeholder:text-[#444444] mb-8 outline-none focus:border-white/30 transition-all font-sans tracking-tight-custom text-sm"
+              placeholder="Be honest - this is anonymous and the most interesting answer in the form."
               value={state.q13}
               onChange={(e) => setState(prev => ({ ...prev, q13: e.target.value }))}
             />
-            <button onClick={calculateArchetype} className="bg-white text-black px-10 py-5 uppercase tracking-[0.2em] font-bold w-full mb-4">Submit →</button>
-            <button onClick={calculateArchetype} className="text-[#999999] text-xs uppercase tracking-widest hover:text-white transition-colors">Skip this →</button>
+            <motion.button 
+              whileTap={{ scale: 0.98 }}
+              onClick={calculateArchetype} 
+              className="bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm w-full mb-6 font-sans tracking-tight-custom"
+            >
+              Submit →
+            </motion.button>
+            <button onClick={calculateArchetype} className="text-[#999999] text-[10px] uppercase tracking-[0.3em] hover:text-white transition-colors font-sans tracking-tight-custom">Skip this →</button>
           </ScreenWrapper>
         )}
 
-        {loadingResult && (
-          <ScreenWrapper id="loading">
-            <motion.div 
-              animate={{ rotate: 360 }}
-              transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-              className="w-12 h-12 border-2 border-white border-t-transparent rounded-full mb-8"
-            />
-            <h2 className="text-2xl font-bold uppercase tracking-widest">Calculating your archetype...</h2>
-          </ScreenWrapper>
-        )}
+        {loadingResult && <CalculatingState />}
 
         {screen === 'results' && state.archetype && (
           <ScreenWrapper id="results">
-            <div className="text-[#999999] text-xs uppercase tracking-[0.2em] mb-4">YOUR HR ARCHETYPE</div>
-            <h1 className="text-4xl font-bold mb-2">{state.archetype}</h1>
-            <div className="text-[#999999] text-sm uppercase tracking-widest mb-8">{ARCHETYPES[Object.keys(ARCHETYPES).find(k => ARCHETYPES[k].name === state.archetype)!].tag}</div>
-            <div className="w-full h-[1px] bg-white/20 mb-8" />
-            <div className="text-lg leading-[1.8] text-left mb-12">
+            <div className="text-[#999999] text-[10px] uppercase tracking-[0.3em] mb-6 font-sans tracking-tight-custom">YOUR HR ARCHETYPE</div>
+            <div className="border border-white p-8 mb-8 w-full">
+              <h1 className="text-4xl font-serif mb-2">{state.archetype}</h1>
+              <div className="flex justify-between items-center">
+                {state.subtype && (
+                  <div className="text-white text-[10px] uppercase tracking-[0.4em] font-sans font-bold">Subtype: {state.subtype}</div>
+                )}
+                {state.confidenceScore && (
+                  <div className="text-[#999999] text-[10px] uppercase tracking-[0.2em] font-mono">Confidence: {state.confidenceScore}%</div>
+                )}
+              </div>
+            </div>
+            <div className="text-[#999999] text-xs uppercase tracking-[0.2em] mb-10 font-sans tracking-tight-custom">{ARCHETYPES[Object.keys(ARCHETYPES).find(k => ARCHETYPES[k].name === state.archetype)!].tag}</div>
+            
+            <div className="w-full space-y-4 mb-12">
+              <div className="bg-off-white/5 p-8 border border-border-subtle text-left">
+                <div className="text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-3 font-sans tracking-tight-custom">Constraint Diagnosis</div>
+                <div className="text-sm font-sans tracking-tight-custom leading-relaxed">Your performance is primarily shaped by <span className="text-white font-bold">{state.q10[0].toLowerCase()}</span>. You are highly sensitive to fluctuations in this area.</div>
+              </div>
+
+              {state.alignmentInsight && (
+                <div className="bg-off-white/5 p-8 border border-border-subtle text-left border-l-white border-l-2">
+                  <div className="text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-3 font-sans tracking-tight-custom">Alignment Insight</div>
+                  <div className="text-sm italic font-serif leading-relaxed">"{state.alignmentInsight}"</div>
+                </div>
+              )}
+
+              <div className="bg-off-white/5 p-8 border border-border-subtle text-left">
+                <div className="text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-3 font-sans tracking-tight-custom">Sensitivity Profile</div>
+                <div className="text-sm font-sans tracking-tight-custom leading-relaxed"><span className="text-white font-bold">{state.q10[state.q10.length - 1]}</span> barely affects your output - you are resilient to friction in this domain.</div>
+              </div>
+            </div>
+
+            <div className="w-full h-[1px] bg-white/10 mb-10" />
+            <div className="text-lg leading-[1.8] text-left mb-12 font-sans tracking-tight-custom">
               <Markdown>{ARCHETYPES[Object.keys(ARCHETYPES).find(k => ARCHETYPES[k].name === state.archetype)!].body}</Markdown>
             </div>
-            <div className="text-[#999999] text-xs mb-12">Your response has been recorded anonymously for the class presentation.</div>
+            <div className="text-[#999999] text-[10px] uppercase tracking-[0.2em] mb-12 font-sans tracking-tight-custom">Your response has been recorded anonymously for the class presentation.</div>
             
-            <div className="flex flex-col items-center gap-4">
-              <div className="text-xs uppercase tracking-widest text-[#999999]">Share your result:</div>
-              <button 
-                onClick={shareResult}
-                className="flex items-center gap-2 border border-white px-6 py-3 uppercase tracking-widest text-xs hover:bg-white hover:text-black transition-all"
-              >
-                {copied ? <Check size={16} /> : <Share2 size={16} />}
-                <span>{copied ? 'Link copied ✓' : 'Copy Link'}</span>
-              </button>
-            </div>
+            <LiveStatsTicker />
           </ScreenWrapper>
         )}
       </AnimatePresence>

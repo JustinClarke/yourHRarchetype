@@ -23,6 +23,18 @@ export interface QuizState {
   q12: number;
   q13: string;
   archetype?: Archetype;
+  subtype?: string;
+  topFactor?: string;
+  bottomFactor?: string;
+  alignmentInsight?: string;
   timestamp?: any;
   completionSeconds?: number;
+  // New Analytics Fields
+  engagementIndex?: number;
+  attritionRiskScore?: number;
+  motivationScore?: number;
+  confidenceScore?: number;
+  overloadIndex?: number;
+  burnoutRisk?: boolean;
+  stabilityScore?: number;
 }
