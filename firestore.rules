@@ -24,8 +24,7 @@ service cloud.firestore {
     }
 
     function isValidResponse(data) {
-      return data.keys().hasAll(['q1', 'q2', 'q3', 'q4', 'q6', 'q9', 'q10', 'q11', 'q12', 'archetype', 'timestamp', 'completionSeconds']) &&
-             data.archetype is string && data.archetype.size() < 100 &&
+      return data.archetype is string && data.archetype.size() < 100 &&
              data.completionSeconds is number &&
              data.timestamp is timestamp;
     }

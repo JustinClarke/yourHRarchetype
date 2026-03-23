@@ -107,27 +107,37 @@ const AnswerTile = ({ text, onClick, selected = false, icon }: { text: string, o
   </button>
 );
 
-const Dashboard = () => {
+const Dashboard = ({ addLog }: { addLog: (msg: string) => void }) => {
   const [responses, setResponses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<any>(null);
 
   useEffect(() => {
+    let unsubResponses: (() => void) | undefined;
     const unsubscribe = onAuthStateChanged(auth, (u) => {
       setUser(u);
       if (u && u.email === "justinclarke241@gmail.com") {
         const q = query(collection(db, "responses"), orderBy("timestamp", "desc"));
-        const unsubResponses = onSnapshot(q, (snapshot) => {
+        unsubResponses = onSnapshot(q, (snapshot) => {
           setResponses(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
           setLoading(false);
+        }, (error) => {
+          addLog(`Dashboard Snapshot Error: ${error.message}`);
+          setLoading(false);
         });
-        return () => unsubResponses();
       } else {
         setLoading(false);
+        if (unsubResponses) {
+          unsubResponses();
+          unsubResponses = undefined;
+        }
       }
     });
-    return () => unsubscribe();
-  }, []);
+    return () => {
+      unsubscribe();
+      if (unsubResponses) unsubResponses();
+    };
+  }, [addLog]);
 
   const handleLogin = async () => {
     const provider = new GoogleAuthProvider();
@@ -330,11 +340,33 @@ export default function App() {
       "My physical environment",
       "How much autonomy I have",
       "Having the right tools"
-    ], q11: {}, q12: 3, q13: ''
+    ], q11: {}, q12: 0, q13: ''
   });
   const [startTime, setStartTime] = useState<number>(0);
   const [loadingResult, setLoadingResult] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [errorLog, setErrorLog] = useState<string[]>([]);
+
+  const addLog = (msg: string) => {
+    console.log(msg);
+    setErrorLog(prev => [...prev.slice(-9), `${new Date().toLocaleTimeString()}: ${msg}`]);
+  };
+
+  const handleFirestoreError = (error: unknown, operationType: string, path: string | null) => {
+    const errInfo = {
+      error: error instanceof Error ? error.message : String(error),
+      authInfo: {
+        userId: auth.currentUser?.uid,
+        email: auth.currentUser?.email,
+        emailVerified: auth.currentUser?.emailVerified,
+      },
+      operationType,
+      path
+    };
+    const msg = `Firestore Error [${operationType}] on ${path}: ${errInfo.error}`;
+    addLog(msg);
+    throw new Error(JSON.stringify(errInfo));
+  };
 
   // --- Logic ---
 
@@ -388,32 +420,54 @@ export default function App() {
   };
 
   const calculateArchetype = async () => {
+    addLog("Calculating archetype...");
     setLoadingResult(true);
-    const engagement = ["Almost always", "Often"].includes(state.q1) ? "high" : "low";
-    const risk = state.q4 === "I have" ? "atrisk" : "safe";
-    const motivation = ["Meaning — doing work that actually matters", "Learning and getting better at something"].includes(state.q6) ? "intrinsic" : "extrinsic";
     
-    const key = `${engagement}+${risk}+${motivation}`;
-    const archetype = ARCHETYPES[key].name;
-    
-    const finalState = {
-      ...state,
-      archetype,
-      timestamp: serverTimestamp(),
-      completionSeconds: Math.floor((Date.now() - startTime) / 1000)
-    };
-
     try {
-      await addDoc(collection(db, "responses"), finalState);
-    } catch (e) {
-      console.error("Error saving response:", e);
-    }
+      const engagement = ["Almost always", "Often"].includes(state.q1) ? "high" : "low";
+      const risk = state.q4 === "I have" ? "atrisk" : "safe";
+      const motivation = ["Meaning — doing work that actually matters", "Learning and getting better at something"].includes(state.q6) ? "intrinsic" : "extrinsic";
+      
+      const key = `${engagement}+${risk}+${motivation}`;
+      const archetypeData = ARCHETYPES[key];
+      
+      if (!archetypeData) {
+        throw new Error(`No archetype found for key: ${key}`);
+      }
+      
+      const archetype = archetypeData.name;
+      
+      const finalState = {
+        ...state,
+        archetype,
+        timestamp: serverTimestamp(),
+        completionSeconds: Math.floor((Date.now() - startTime) / 1000)
+      };
 
-    setTimeout(() => {
+      addLog("Saving to Firestore...");
+      try {
+        await addDoc(collection(db, "responses"), finalState);
+        addLog("Saved successfully.");
+      } catch (e) {
+        handleFirestoreError(e, "create", "responses");
+      }
+
       setState(prev => ({ ...prev, archetype }));
       setLoadingResult(false);
       setScreen('results');
-    }, 1500);
+    } catch (e) {
+      addLog(`Error in calculateArchetype: ${e instanceof Error ? e.message : String(e)}`);
+      // Even if saving fails, show results to the user
+      const engagement = ["Almost always", "Often"].includes(state.q1) ? "high" : "low";
+      const risk = state.q4 === "I have" ? "atrisk" : "safe";
+      const motivation = ["Meaning — doing work that actually matters", "Learning and getting better at something"].includes(state.q6) ? "intrinsic" : "extrinsic";
+      const key = `${engagement}+${risk}+${motivation}`;
+      const archetype = ARCHETYPES[key]?.name || "The Purposeful Driver";
+      
+      setState(prev => ({ ...prev, archetype }));
+      setLoadingResult(false);
+      setScreen('results');
+    }
   };
 
   const shareResult = () => {
@@ -422,13 +476,35 @@ export default function App() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  if (view === 'dashboard') return <Dashboard />;
+  if (view === 'dashboard') return (
+    <>
+      {errorLog.length > 0 && (
+        <div className="fixed bottom-4 right-4 z-[100] bg-black/90 border border-white/20 p-4 max-w-[300px] text-[10px] font-mono text-red-400 pointer-events-none">
+          <div className="uppercase tracking-widest text-[#999999] mb-2 border-bottom border-white/10 pb-1">System Logs</div>
+          {errorLog.map((log, i) => (
+            <div key={i} className="mb-1 break-words">{log}</div>
+          ))}
+        </div>
+      )}
+      <Dashboard addLog={addLog} />
+    </>
+  );
 
   return (
     <div className="min-h-screen bg-[#0f0f0f] text-white font-sans selection:bg-white selection:text-black">
       {screen !== 'welcome' && screen !== 'results' && !loadingResult && <ProgressBar progress={progress} />}
       
       <AnimatePresence mode="wait">
+        {/* Debug Log Overlay (only visible if there are errors or in dev) */}
+        {errorLog.length > 0 && (
+          <div className="fixed bottom-4 right-4 z-[100] bg-black/90 border border-white/20 p-4 max-w-[300px] text-[10px] font-mono text-red-400 pointer-events-none">
+            <div className="uppercase tracking-widest text-[#999999] mb-2 border-bottom border-white/10 pb-1">System Logs</div>
+            {errorLog.map((log, i) => (
+              <div key={i} className="mb-1 break-words">{log}</div>
+            ))}
+          </div>
+        )}
+
         {screen === 'welcome' && (
           <ScreenWrapper id="welcome">
             <div className="text-[#999999] text-xs uppercase tracking-[0.2em] mb-8">MBA HR Analytics — Live Data Collection</div>
@@ -662,7 +738,7 @@ export default function App() {
               {[1, 2, 3, 4, 5].map(n => (
                 <button
                   key={n}
-                  onClick={() => handleAnswer('q12', n, 'q13')}
+                  onClick={() => setState(prev => ({ ...prev, q12: n }))}
                   className={`w-16 h-16 border border-white flex items-center justify-center text-xl font-bold transition-colors ${
                     state.q12 === n ? 'bg-white text-black' : 'hover:bg-white/10'
                   }`}
@@ -671,10 +747,17 @@ export default function App() {
                 </button>
               ))}
             </div>
-            <div className="flex justify-between w-full text-[10px] uppercase tracking-widest text-[#999999]">
+            <div className="flex justify-between w-full text-[10px] uppercase tracking-widest text-[#999999] mb-12">
               <span>Hard no</span>
               <span>Completely fine</span>
             </div>
+            <button 
+              disabled={state.q12 === 0}
+              onClick={() => setScreen('q13')} 
+              className={`bg-white text-black px-10 py-5 uppercase tracking-[0.2em] font-bold w-full ${state.q12 === 0 ? 'opacity-50' : ''}`}
+            >
+              Continue →
+            </button>
           </ScreenWrapper>
         )}
 
