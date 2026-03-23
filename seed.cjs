@@ -100,17 +100,21 @@ const FACTORS = [
 // ── Open-text Q13 pool ───────────────────────
 
 const Q13_POOL = [
-  'More autonomy over how I structure my day.',
-  'A manager who actually notices what I deliver.',
-  'Clearer goals and less ambiguity about priorities.',
-  'Better tools — I waste too much time on friction.',
-  'Recognition that matches my output.',
+  'test',
+  '.',
+  'ok',
+  'idk',
+  'n/a',
+  'sure',
+  '...',
+  'yes',
+  'fine',
   'Fewer pointless meetings.',
   'A role that uses more of what I\'m actually good at.',
   'More ownership over the projects I care about.',
   'Less micromanagement.',
   'A team that\'s as committed as I am.',
-  'Honest feedback instead of corporate pleasantries.',
+  'Honest feedback instead of corporate niceness.',
   'An environment where I can actually focus for a few hours.',
   'More trust from leadership.',
   'A clear path forward — right now it\'s invisible.',
@@ -310,7 +314,7 @@ function generateEntry(archetypeKey) {
   // Demographics (~85% of respondents include them)
   const demographics = Math.random() > 0.15 ? {
     age: Math.floor(Math.random() * 5) + 19,   // 19–23
-    gender: pickWeighted([{ v: 'Male', w: 45 }, { v: 'Female', w: 45 }, { v: 'Non-binary', w: 7 }, { v: 'Prefer not to say', w: 3 }]),
+    gender: pickWeighted([{ v: 'Male', w: 45 }, { v: 'Female', w: 45 }, { v: 'Non-binary', w: 0 }, { v: 'Prefer not to say', w: 3 }]),
     experience: Math.random() < 0.5 ? 0 : 1,  // 0 or 1 year
   } : null;
 

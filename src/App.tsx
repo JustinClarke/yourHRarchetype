@@ -23,42 +23,42 @@ const ARCHETYPES: { [key: string]: { name: Archetype; tag: string; body: string 
   "high+safe+intrinsic": {
     name: "The Purposeful Driver",
     tag: "Low risk · High value · Monitor for silent overload",
-    body: "High engagement. No exit intent. Intrinsically motivated.\n\nYou're the profile every organization builds its culture around - and the one most likely to be quietly overloaded because of it.\n\nYou don't need external pressure to perform. You generate your own. That's rare. It's also the exact condition that leads to burnout without visible warning signs.\n\nHR systems don't flag you as at-risk. That's precisely when you need to flag yourself.\n\nThe question isn't whether you're performing. It's whether the work still means something - or whether you're running on momentum alone."
+    body: "High engagement. No exit intent. Intrinsically motivated. You're the profile every organization builds its culture around - and the one most likely to be quietly overloaded because of it. You don't need external pressure to perform. You generate your own. That's rare. It's also the exact condition that leads to burnout without visible warning signs. HR systems don't flag you as at-risk. That's precisely when you need to flag yourself. The question isn't whether you're performing. It's whether the work still means something - or whether you're running on momentum alone."
   },
   "high+safe+extrinsic": {
     name: "The Competitive Anchor",
     tag: "Stable · Incentive-dependent · High visibility needed",
-    body: "High engagement. Stable. Extrinsically motivated.\n\nYou perform consistently and you know what you're working toward. HR systems love this profile - predictable output, clear incentive levers, low flight risk.\n\nThe vulnerability is that your engagement is tied to visible progress. When recognition slows, when the goal moves, when the reward feels misaligned - the drop can be fast.\n\nCompanies that manage this profile well give you clear milestones and public acknowledgment. Companies that don't, lose you to whoever does."
+    body: "High engagement. Stable. Extrinsically motivated. You perform consistently and you know what you're working toward. HR systems love this profile - predictable output, clear incentive levers, low flight risk. The vulnerability is that your engagement is tied to visible progress. When recognition slows, when the goal moves, when the reward feels misaligned - the drop can be fast. Companies that manage this profile well give you clear milestones and public acknowledgment. Companies that don't, lose you to whoever does."
   },
   "high+atrisk+intrinsic": {
     name: "The Frustrated Visionary",
     tag: "High value · High risk · Needs autonomy or alignment fix",
-    body: "High engagement. Attrition risk. Intrinsically motivated.\n\nThis is the most misunderstood profile in any organization.\n\nYou care deeply about the work. That's exactly why the friction hurts. People who don't care don't consider quitting - they just coast. You considered leaving because something matters enough to walk away from.\n\nIt's one of three things: no autonomy, no growth, or a values mismatch with leadership.\n\nYou already know which one it is."
+    body: "High engagement. Attrition risk. Intrinsically motivated. This is the most misunderstood profile in any organization. You care deeply about the work. That's exactly why the friction hurts. People who don't care don't consider quitting - they just coast. You considered leaving because something matters enough to walk away from. It's one of three things: no autonomy, no growth, or a values mismatch with leadership. You already know which one it is."
   },
   "high+atrisk+extrinsic": {
     name: "The Undervalued Achiever",
     tag: "High output · Reward gap · Retention window closing",
-    body: "High engagement. Attrition risk. Extrinsically motivated.\n\nYou're performing. You know it. And you don't feel it's being matched - in recognition, in reward, or in trajectory.\n\nThis profile has the clearest fix of any archetype on this list. The gap between what you're delivering and what you're receiving is legible. It can be closed.\n\nThe problem is most companies wait until the exit interview to understand it. By then the decision is made."
+    body: "High engagement. Attrition risk. Extrinsically motivated. You're performing. You know it. And you don't feel it's being matched - in recognition, in reward, or in trajectory. This profile has the clearest fix of any archetype on this list. The gap between what you're delivering and what you're receiving is legible. It can be closed. The problem is most companies wait until the exit interview to understand it. By then the decision is made."
   },
   "low+safe+intrinsic": {
     name: "The Dormant Potential",
     tag: "Hidden capacity · Environment mismatch · High upside",
-    body: "Lower engagement. Stable. Intrinsically motivated.\n\nYou care about doing meaningful work. You haven't considered leaving. But you're not performing at the level you know you're capable of.\n\nHR systems often miss this profile because the data looks fine - no attrition flag, no performance alert.\n\nBut intrinsically motivated people who are underperforming are almost always being blocked by something external, not internal.\n\nWrong role. Wrong manager. Wrong conditions for the way you work. The potential is there. The conditions aren't."
+    body: "Lower engagement. Stable. Intrinsically motivated. You care about doing meaningful work. You haven't considered leaving. But you're not performing at the level you know you're capable of. HR systems often miss this profile because the data looks fine - no attrition flag, no performance alert. But intrinsically motivated people who are underperforming are almost always being blocked by something external, not internal. Wrong role. Wrong manager. Wrong conditions for the way you work. The potential is there. The conditions aren't."
   },
   "low+safe+extrinsic": {
     name: "The Quiet Coaster",
     tag: "Presenteeism risk · Incentive gap · Recoverable",
-    body: "Lower engagement. Stable. Extrinsically motivated.\n\nHR analytics calls this active disengagement without attrition.\n\nYou're not planning to leave. You're also not fully in it. The external motivators - recognition, reward, results - aren't landing with enough force to shift your output.\n\nThe fix is usually environmental, not motivational. Better incentive structure, clearer targets, a manager who notices the work. Small changes here create disproportionate output gains."
+    body: "Lower engagement. Stable. Extrinsically motivated. HR analytics calls this active disengagement without attrition. You're not planning to leave. You're also not fully in it. The external motivators - recognition, reward, results - aren't landing with enough force to shift your output. The fix is usually environmental, not motivational. Better incentive structure, clearer targets, a manager who notices the work. Small changes here create disproportionate output gains."
   },
   "low+atrisk+intrinsic": {
     name: "The Burning Idealist",
     tag: "Burnout trajectory · High urgency · Values-first intervention",
-    body: "Lower engagement. Attrition risk. Intrinsically motivated.\n\nYou entered this - the job, the program, the role - because it meant something. The meaning is still there, somewhere. But something has been grinding against it long enough that you've considered walking away.\n\nHR analytics treats this as a crisis signal because people with intrinsic motivation who reach attrition intent are the hardest to re-engage.\n\nThe damage isn't motivational - it's erosive. Something has been taking from you longer than it should have."
+    body: "Lower engagement. Attrition risk. Intrinsically motivated. You entered this - the job, the program, the role - because it meant something. The meaning is still there, somewhere. But something has been grinding against it long enough that you've considered walking away. HR analytics treats this as a crisis signal because people with intrinsic motivation who reach attrition intent are the hardest to re-engage. The damage isn't motivational - it's erosive. Something has been taking from you longer than it should have."
   },
   "low+atrisk+extrinsic": {
     name: "The Exit Risk",
     tag: "Priority intervention · Short retention window · Needs immediate action",
-    body: "Low engagement. Attrition intent. Extrinsically motivated.\n\nEvery HR system that sees this combination marks it as priority one.\n\nThe external motivators that kept you here have stopped working. And you've already started imagining the alternative.\n\nThis doesn't mean the decision is made. It means the window for intervention is narrow.\n\nThe organizations that retain this profile don't do it with grand gestures. They fix one specific, concrete thing fast - before the internal calculation tips the other way."
+    body: "Low engagement. Attrition intent. Extrinsically motivated. Every HR system that sees this combination marks it as priority one. The external motivators that kept you here have stopped working. And you've already started imagining the alternative. This doesn't mean the decision is made. It means the window for intervention is narrow. The organizations that retain this profile don't do it with grand gestures. They fix one specific, concrete thing fast - before the internal calculation tips the other way."
   }
 };
 
