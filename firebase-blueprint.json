@@ -20,7 +20,16 @@
         "q13": { "type": "string", "description": "Open text feedback" },
         "archetype": { "type": "string", "description": "Calculated HR archetype" },
         "timestamp": { "type": "string", "format": "date-time", "description": "Submission time" },
-        "completionSeconds": { "type": "number", "description": "Time taken to complete the quiz" }
+        "completionSeconds": { "type": "number", "description": "Time taken to complete the quiz" },
+        "demographics": {
+          "type": "object",
+          "properties": {
+            "age": { "type": "integer" },
+            "gender": { "type": "string" },
+            "experience": { "type": "integer" }
+          },
+          "description": "User demographic data"
+        }
       },
       "required": ["q1", "q2", "q3", "q4", "q6", "q9", "q10", "q11", "q12", "archetype", "timestamp", "completionSeconds"]
     }

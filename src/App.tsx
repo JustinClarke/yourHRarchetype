@@ -1,19 +1,21 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence, Reorder } from 'motion/react';
+import React, { useState, useEffect } from 'react';
 import { 
   ChevronRight, 
-  GripVertical, 
   Zap, 
   ClipboardList, 
   Search, 
   Battery,
   Share2,
-  Check
+  Check,
+  Loader2,
+  ArrowUp,
+  ArrowDown
 } from 'lucide-react';
 import { db } from './firebase';
-import { collection, addDoc, serverTimestamp, onSnapshot, query, orderBy } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, onSnapshot, query, orderBy, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { Archetype, QuizState } from './types';
 import Markdown from 'react-markdown';
+import { motion, AnimatePresence, Reorder } from 'motion/react';
 
 // --- Constants & Data ---
 
@@ -62,37 +64,35 @@ const ARCHETYPES: { [key: string]: { name: Archetype; tag: string; body: string 
 
 // --- Components ---
 
-const ProgressBar = ({ progress }: { progress: number }) => (
-  <div className="fixed top-0 left-0 w-full h-[2px] bg-white/10 z-50">
-    <motion.div 
-      className="h-full bg-white relative"
-      initial={{ width: 0 }}
-      animate={{ width: `${progress}%` }}
-      transition={{ duration: 0.5, ease: "easeInOut" }}
-    >
-      <div className="absolute right-0 top-[-4px] h-[10px] w-[2px] bg-white shadow-[0_0_15px_#fff]" />
-    </motion.div>
-  </div>
-);
-
-const ScreenWrapper = ({ children, id }: { children: React.ReactNode, id: string }) => {
+const ScreenWrapper = ({ children, id }: { children: React.ReactNode, id?: string }) => {
   const container = {
-    hidden: { opacity: 0, y: 20 },
+    hidden: { opacity: 0 },
     show: {
       opacity: 1,
-      y: 0,
       transition: {
         staggerChildren: 0.1,
-        duration: 0.4,
-        ease: [0.4, 0, 0.2, 1] as any
+        delayChildren: 0.2
       }
     },
-    exit: { opacity: 0, y: -20, transition: { duration: 0.2 } }
+    exit: {
+      opacity: 0,
+      y: -20,
+      filter: 'blur(10px)',
+      transition: { duration: 0.4 }
+    }
   };
 
   const item = {
-    hidden: { opacity: 0, y: 10 },
-    show: { opacity: 1, y: 0 }
+    hidden: { opacity: 0, y: 20, filter: 'blur(10px)' },
+    show: { 
+      opacity: 1, 
+      y: 0, 
+      filter: 'blur(0px)',
+      transition: { 
+        duration: 0.8, 
+        ease: [0.16, 1, 0.3, 1] as any
+      }
+    }
   };
 
   return (
@@ -113,28 +113,45 @@ const ScreenWrapper = ({ children, id }: { children: React.ReactNode, id: string
   );
 };
 
+const ProgressBar = ({ current, total }: { current: number, total: number }) => (
+  <div className="fixed top-0 left-0 w-full h-1 bg-white/5 z-50">
+    <motion.div 
+      className="h-full bg-white"
+      initial={{ width: 0 }}
+      animate={{ width: `${(current / total) * 100}%` }}
+      transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] as any }}
+    />
+  </div>
+);
+
 const QuestionHeader = ({ current, total }: { current: number, total: number }) => (
   <div className="absolute top-12 left-6 text-[#444444] text-[10px] font-mono uppercase tracking-[0.3em]">
     {String(current).padStart(2, '0')} / {String(total).padStart(2, '0')}
   </div>
 );
 
-const AnswerTile = ({ text, onClick, selected = false, icon }: { text: string, onClick: () => void, selected?: boolean, icon?: React.ReactNode }) => (
+const AnswerTile = ({ text, onClick, selected = false, icon }: { 
+  text: string, 
+  onClick: () => void, 
+  selected?: boolean, 
+  icon?: React.ReactNode
+}) => (
   <motion.button
+    whileHover={{ scale: 1.02 }}
     whileTap={{ scale: 0.98 }}
     onClick={onClick}
-    className={`w-full p-6 mb-4 border border-border-subtle text-left transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] uppercase tracking-tight-custom font-sans flex items-center gap-4 ${
+    className={`w-full p-6 mb-4 border border-border-subtle text-left transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] uppercase tracking-tight-custom font-sans flex items-center gap-4 relative overflow-hidden ${
       selected 
         ? 'bg-white text-black' 
         : 'hover:bg-white hover:text-black bg-transparent text-white'
     }`}
   >
-    {icon && <div className="flex-shrink-0">{icon}</div>}
-    <span className="flex-grow text-sm font-medium">{text}</span>
+    {icon && <div className="flex-shrink-0 z-20">{icon}</div>}
+    <span className="flex-grow text-sm font-medium z-20">{text}</span>
   </motion.button>
 );
 
-const Dashboard = () => {
+const Dashboard = ({ onManageEntries }: { onManageEntries: () => void }) => {
   const [responses, setResponses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -266,10 +283,44 @@ const Dashboard = () => {
     return acc;
   }, {});
 
+  // Demographic Calculations
+  const demoResponses = responses.filter(r => r.demographics);
+  const totalDemo = demoResponses.length;
+  
+  const avgAge = totalDemo > 0 
+    ? (demoResponses.reduce((acc, r) => acc + (r.demographics.age || 0), 0) / totalDemo).toFixed(1)
+    : "N/A";
+    
+  const avgExp = totalDemo > 0
+    ? (demoResponses.reduce((acc, r) => acc + (r.demographics.experience || 0), 0) / totalDemo).toFixed(1)
+    : "N/A";
+
+  const genderCounts = demoResponses.reduce((acc: any, r) => {
+    const g = r.demographics.gender || "Unknown";
+    acc[g] = (acc[g] || 0) + 1;
+    return acc;
+  }, {});
+
   return (
-    <div className="min-h-screen bg-black text-white p-8 font-sans tracking-tight-custom">
-      <div className="max-w-6xl mx-auto">
-        <div className="flex justify-between items-start mb-16">
+    <motion.div 
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 1 }}
+      className="min-h-screen bg-black text-white p-8 font-sans tracking-tight-custom relative overflow-hidden"
+    >
+      {/* Background Glow */}
+      <div className="fixed inset-0 pointer-events-none">
+        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-white/5 rounded-full blur-[120px]" />
+        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-white/5 rounded-full blur-[120px]" />
+      </div>
+
+      <div className="max-w-6xl mx-auto relative z-10">
+        <motion.div 
+          initial={{ y: 20, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+          className="flex justify-between items-start mb-16"
+        >
           <div>
             <div className="flex items-center gap-2 mb-4">
               <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
@@ -277,13 +328,26 @@ const Dashboard = () => {
             </div>
             <h1 className="text-5xl font-serif">HR Analytics Dashboard</h1>
           </div>
-          <div className="text-right text-[#444444] text-[10px] font-mono uppercase tracking-widest">
-            SYSTEM_STATUS: OPERATIONAL // {new Date().toLocaleTimeString()}
+          <div className="flex flex-col items-end gap-4">
+            <div className="text-right text-[#444444] text-[10px] font-mono uppercase tracking-widest">
+              SYSTEM_STATUS: OPERATIONAL // {new Date().toLocaleTimeString()}
+            </div>
+            <button 
+              onClick={onManageEntries}
+              className="text-[10px] uppercase tracking-[0.2em] border border-white/10 px-4 py-2 hover:bg-white/5 transition-all"
+            >
+              Manage Entries →
+            </button>
           </div>
-        </div>
+        </motion.div>
 
         {/* Primary KPIs */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-12">
+        <motion.div 
+          initial={{ y: 20, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ duration: 0.8, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+          className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-12"
+        >
           <div className="bg-white/5 p-8 border border-border-subtle flex flex-col items-center justify-center">
             <div className="text-5xl font-serif mb-2">{totalResponses}</div>
             <div className="text-[#999999] uppercase tracking-[0.2em] text-[10px]">Total Sample</div>
@@ -300,11 +364,16 @@ const Dashboard = () => {
             <div className="text-5xl font-serif mb-2 text-orange-500">{avgStability}%</div>
             <div className="text-[#999999] uppercase tracking-[0.2em] text-[10px]">Archetype Stability</div>
           </div>
-        </div>
+        </motion.div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-12">
           {/* Archetype vs Attrition Matrix */}
-          <div className="bg-white/5 p-10 border border-border-subtle">
+          <motion.div 
+            initial={{ x: -20, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            transition={{ duration: 0.8, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="bg-white/5 p-10 border border-border-subtle"
+          >
             <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Archetype vs Attrition Matrix</h2>
             <div className="space-y-6">
               {Object.values(ARCHETYPES).map(a => {
@@ -320,6 +389,7 @@ const Dashboard = () => {
                       <motion.div 
                         initial={{ width: 0 }}
                         animate={{ width: `${percent}%` }}
+                        transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1] }}
                         className={`h-full ${percent > 50 ? "bg-red-500" : "bg-white"}`}
                       />
                     </div>
@@ -327,17 +397,22 @@ const Dashboard = () => {
                 );
               })}
             </div>
-          </div>
+          </motion.div>
 
           {/* Blocked Talent Detector */}
-          <div className="bg-white/5 p-10 border border-border-subtle flex flex-col items-center justify-center text-center">
+          <motion.div 
+            initial={{ x: 20, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            transition={{ duration: 0.8, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="bg-white/5 p-10 border border-border-subtle flex flex-col items-center justify-center text-center"
+          >
             <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Blocked Talent Detector</h2>
             <div className="text-9xl font-serif mb-6">{mismatchPercent}%</div>
             <p className="text-[#999999] max-w-[350px] uppercase tracking-[0.2em] text-xs leading-relaxed font-sans">
               High Motivation + Low Output Hours<br/>
               <span className="text-white font-bold mt-2 block">Potential workforce underutilization</span>
             </p>
-          </div>
+          </motion.div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-16">
@@ -402,6 +477,38 @@ const Dashboard = () => {
           </div>
         </div>
 
+        {/* Demographic Statistics Section */}
+        <div className="bg-white/5 p-10 border border-border-subtle mb-16">
+          <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Demographic Insights</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
+            <div className="text-center">
+              <div className="text-5xl font-serif mb-2">{avgAge}</div>
+              <div className="text-[10px] uppercase tracking-[0.2em] text-[#999999]">Average Age</div>
+            </div>
+            <div className="text-center">
+              <div className="text-5xl font-serif mb-2">{avgExp}</div>
+              <div className="text-[10px] uppercase tracking-[0.2em] text-[#999999]">Avg Experience (Years)</div>
+            </div>
+            <div className="space-y-4">
+              <div className="text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-4 text-center">Gender Distribution</div>
+              {Object.entries(genderCounts).map(([gender, count]: [string, any]) => {
+                const percent = totalDemo > 0 ? ((count / totalDemo) * 100).toFixed(0) : 0;
+                return (
+                  <div key={gender} className="flex items-center justify-between text-[10px] uppercase tracking-widest">
+                    <span>{gender}</span>
+                    <div className="flex items-center gap-4 flex-grow ml-4">
+                      <div className="h-[1px] bg-white/10 flex-grow">
+                        <div className="h-full bg-white" style={{ width: `${percent}%` }} />
+                      </div>
+                      <span className="w-8 text-right">{percent}%</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
         {/* Performance Constraint Map */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-16">
           <div className="bg-white/5 p-10 border border-border-subtle">
@@ -462,23 +569,108 @@ const Dashboard = () => {
           <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Live Qualitative Insights</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {responses.filter(r => r.q13 && r.q13.trim()).slice(0, 10).map(r => (
-              <motion.div 
+              <div 
                 key={r.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
                 className="p-8 border border-border-subtle bg-white/[0.02] text-sm leading-relaxed font-serif italic"
               >
                 "{r.q13}"
-              </motion.div>
+              </div>
             ))}
           </div>
+        </div>
+      </div>
+    </motion.div>
+  );
+};
+
+const ManageEntries = ({ onBack }: { onBack: () => void }) => {
+  const [responses, setResponses] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const q = query(collection(db, "responses"), orderBy("timestamp", "desc"));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      setResponses(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      setLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const handleDelete = async (id: string) => {
+    if (!confirm("Are you sure you want to delete this entry?")) return;
+    try {
+      await deleteDoc(doc(db, "responses", id));
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  if (loading) return <div className="min-h-screen bg-black text-white flex items-center justify-center font-sans tracking-tight-custom">Loading...</div>;
+
+  return (
+    <div className="min-h-screen bg-black text-white p-8 font-sans tracking-tight-custom">
+      <div className="max-w-6xl mx-auto">
+        <div className="flex justify-between items-center mb-12">
+          <h1 className="text-3xl font-serif">Manage Entries</h1>
+          <button 
+            onClick={onBack}
+            className="text-[10px] uppercase tracking-[0.2em] border border-white/10 px-6 py-3 hover:bg-white/5 transition-all"
+          >
+            ← Back to Dashboard
+          </button>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="text-[10px] uppercase tracking-[0.3em] text-[#666666] border-b border-white/10">
+                <th className="text-left p-4">Date</th>
+                <th className="text-left p-4">Archetype</th>
+                <th className="text-left p-4">Demographics</th>
+                <th className="text-left p-4">Feedback</th>
+                <th className="text-right p-4">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="text-xs">
+              {responses.map(r => (
+                <tr key={r.id} className="border-b border-white/5 hover:bg-white/[0.02] transition-all">
+                  <td className="p-4 text-[#999999] font-mono">
+                    {r.timestamp?.toDate ? r.timestamp.toDate().toLocaleDateString() : 'N/A'}
+                  </td>
+                  <td className="p-4 font-bold uppercase tracking-tight-custom">
+                    {r.archetype}
+                  </td>
+                  <td className="p-4 text-[#999999]">
+                    {r.demographics ? (
+                      <span>{r.demographics.age}y / {r.demographics.gender} / {r.demographics.experience}y exp</span>
+                    ) : (
+                      <span className="italic opacity-30">None</span>
+                    )}
+                  </td>
+                  <td className="p-4 max-w-xs truncate italic text-[#666666]">
+                    {r.q13 || 'N/A'}
+                  </td>
+                  <td className="p-4 text-right">
+                    <button 
+                      onClick={() => handleDelete(r.id)}
+                      className="text-red-500/50 hover:text-red-500 uppercase tracking-widest text-[9px] font-bold transition-all"
+                    >
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
   );
 };
 
-const LiveStatsTicker = () => {
+// --- Logic ---
+
+const LiveStatsTicker = ({ onOpenDemographics }: { onOpenDemographics: () => void }) => {
   const [stats, setStats] = useState<{ name: string; percent: number }[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -511,62 +703,137 @@ const LiveStatsTicker = () => {
   if (stats.length === 0) return null;
 
   return (
-    <div className="w-full mt-12 pt-8 border-t border-border-subtle h-20 flex items-center justify-center overflow-hidden">
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={currentIndex}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          transition={{ duration: 0.5 }}
-          className="text-[10px] italic text-[#999999] tracking-[0.2em] font-serif"
-        >
-          {stats[currentIndex].percent}% of others are <span className="text-white font-sans font-bold not-italic tracking-tight-custom">{stats[currentIndex].name}s</span>
-        </motion.div>
-      </AnimatePresence>
+    <div className="w-full mt-16 pt-12 border-t border-border-subtle flex flex-col items-center justify-center">
+      <div className="bg-white/5 border border-white/10 px-8 py-6 rounded-sm mb-8 w-full max-w-[400px] text-center">
+        <div className="text-[10px] uppercase tracking-[0.4em] text-[#666666] mb-4 font-sans font-bold">Live Global Distribution</div>
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={currentIndex}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.5 }}
+            className="text-sm italic text-[#999999] tracking-tight font-serif"
+          >
+            {stats[currentIndex].percent}% of others are <span className="text-white font-sans font-bold not-italic tracking-tight-custom">{stats[currentIndex].name}s</span>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+      
+      <button 
+        onClick={onOpenDemographics}
+        className="text-[10px] uppercase tracking-[0.3em] text-white/40 hover:text-white transition-all border border-white/10 px-6 py-3 hover:bg-white/5"
+      >
+        + Add Demographic Data
+      </button>
+    </div>
+  );
+};
+
+const DemographicModal = ({ isOpen, onClose, onSubmit }: { isOpen: boolean, onClose: () => void, onSubmit: (data: any) => void }) => {
+  const [data, setData] = useState({ age: '', gender: '', experience: '' });
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-6">
+      <motion.div 
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        className="absolute inset-0 bg-black/90 backdrop-blur-md"
+        onClick={onClose}
+      />
+      <motion.div 
+        initial={{ opacity: 0, y: 20, scale: 0.95 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        className="relative bg-[#0f0f0f] border border-border-subtle p-10 w-full max-w-[450px] z-10"
+      >
+        <h2 className="text-2xl font-serif mb-8 text-center">Demographic Data</h2>
+        <div className="space-y-8">
+          <div>
+            <label className="text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-3 block font-sans">Q1. Age</label>
+            <input 
+              type="number" 
+              placeholder="Enter age"
+              className="w-full bg-white/5 border border-border-subtle p-4 text-white outline-none focus:border-white/30 transition-all font-sans text-sm"
+              value={data.age}
+              onChange={(e) => setData({ ...data, age: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className="text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-3 block font-sans">Q2. Gender</label>
+            <select 
+              className="w-full bg-white/5 border border-border-subtle p-4 text-white outline-none focus:border-white/30 transition-all font-sans text-sm appearance-none"
+              value={data.gender}
+              onChange={(e) => setData({ ...data, gender: e.target.value })}
+            >
+              <option value="" disabled className="bg-black">Select gender</option>
+              <option value="Male" className="bg-black">Male</option>
+              <option value="Female" className="bg-black">Female</option>
+              <option value="Non-binary" className="bg-black">Non-binary</option>
+              <option value="Prefer not to say" className="bg-black">Prefer not to say</option>
+            </select>
+          </div>
+          <div>
+            <label className="text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-3 block font-sans">Q3. Experience (in years)</label>
+            <input 
+              type="number" 
+              placeholder="Years of experience"
+              className="w-full bg-white/5 border border-border-subtle p-4 text-white outline-none focus:border-white/30 transition-all font-sans text-sm"
+              value={data.experience}
+              onChange={(e) => setData({ ...data, experience: e.target.value })}
+            />
+          </div>
+        </div>
+        <div className="mt-12 flex flex-col gap-4">
+          <button 
+            onClick={() => onSubmit(data)}
+            className="bg-white text-black py-4 uppercase tracking-[0.2em] font-bold text-xs hover:bg-off-white transition-colors font-sans"
+          >
+            Submit Data
+          </button>
+          <button 
+            onClick={onClose}
+            className="text-[10px] uppercase tracking-[0.2em] text-[#444444] hover:text-white transition-colors font-sans"
+          >
+            Cancel
+          </button>
+        </div>
+      </motion.div>
     </div>
   );
 };
 
 const CalculatingState = () => {
-  const [text, setText] = useState("Analyzing Risk Profile...");
-  const steps = [
-    "Analyzing Risk Profile...",
-    "Mapping Intrinsic Drivers...",
-    "Finalizing Archetype...",
-    "Calibrating Alignment..."
-  ];
-
-  useEffect(() => {
-    let i = 0;
-    const interval = setInterval(() => {
-      i = (i + 1) % steps.length;
-      setText(steps[i]);
-    }, 800);
-    return () => clearInterval(interval);
-  }, []);
-
   return (
     <ScreenWrapper id="loading">
-      <div className="h-20 flex items-center justify-center">
-        <AnimatePresence mode="wait">
-          <motion.h2 
-            key={text}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="text-xl font-serif italic tracking-wider"
-          >
-            {text}
-          </motion.h2>
-        </AnimatePresence>
+      <div className="flex flex-col items-center gap-8">
+        <motion.div
+          animate={{ 
+            rotate: 360,
+            scale: [1, 1.1, 1],
+          }}
+          transition={{ 
+            rotate: { duration: 2, repeat: Infinity, ease: "linear" },
+            scale: { duration: 2, repeat: Infinity, ease: "easeInOut" }
+          }}
+          className="w-12 h-12 border-2 border-white/20 border-t-white rounded-full"
+        />
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 1, repeat: Infinity, repeatType: "reverse" }}
+          className="text-[10px] uppercase tracking-[0.4em] text-white/40"
+        >
+          Analyzing Neural Profile
+        </motion.div>
       </div>
     </ScreenWrapper>
   );
 };
 
 export default function App() {
-  const [view, setView] = useState<'quiz' | 'dashboard'>(window.location.pathname === '/dashboard' ? 'dashboard' : 'quiz');
+  const [view, setView] = useState<'quiz' | 'dashboard' | 'manage'>(window.location.pathname === '/dashboard' ? 'dashboard' : 'quiz');
   const [screen, setScreen] = useState<string>('welcome');
   const [state, setState] = useState<QuizState>({
     q1: '', q2: '', q3: '', q4: '', q6: '', q9: '', q10: [
@@ -578,43 +845,15 @@ export default function App() {
     ], q11: {}, q12: 0, q13: ''
   });
   const [startTime, setStartTime] = useState<number>(0);
-  const [loadingResult, setLoadingResult] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showMicroFeedback, setShowMicroFeedback] = useState(false);
+  const [lastDocId, setLastDocId] = useState<string | null>(null);
+  const [showDemoModal, setShowDemoModal] = useState(false);
 
   const handleFirestoreError = (error: unknown, operationType: string, path: string | null) => {
     const msg = error instanceof Error ? error.message : String(error);
     console.error(`Firestore Error [${operationType}] on ${path}: ${msg}`);
     setError(`Firestore Error: ${msg}`);
   };
-
-  // --- Logic ---
-
-  const totalExpectedQuestions = useMemo(() => {
-    // Branching logic:
-    // Q4=Yes -> +1 (Q5)
-    // Q6=D/E -> +1 (Q7)
-    // Q6=A/B/C -> +1 (Q8)
-    // Base: Q1, Q2, Q3, Q4, Q6, Q9, Q10, Q11, Q12, Q13 = 10
-    // Total will be 12 for everyone (since Q6 always leads to either Q7 or Q8)
-    // Plus Q5 if Q4 is Yes.
-    return state.q4 === "I have" ? 13 : 12;
-  }, [state.q4]);
-
-  const currentQuestionIndex = useMemo(() => {
-    const screens = ['q1', 'q2', 'q3', 'q4', 'q5', 's2', 'q6', 'q7', 'q8', 's3', 'q9', 'q10', 'q11', 'q12', 'q13'];
-    const qScreens = screens.filter(s => s.startsWith('q'));
-    // Filter out screens that are skipped
-    const activeQScreens = qScreens.filter(s => {
-      if (s === 'q5' && state.q4 !== "I have") return false;
-      if (s === 'q7' && !["Meaning - doing work that actually matters", "Learning and getting better at something"].includes(state.q6)) return false;
-      if (s === 'q8' && ["Meaning - doing work that actually matters", "Learning and getting better at something"].includes(state.q6)) return false;
-      return true;
-    });
-    return activeQScreens.indexOf(screen) + 1;
-  }, [screen, state.q4, state.q6]);
-
-  const progress = (currentQuestionIndex / totalExpectedQuestions) * 100;
 
   useEffect(() => {
     // Analytics or startup logic could go here
@@ -629,23 +868,48 @@ export default function App() {
     setState(prev => ({ ...prev, [key]: value }));
     
     // Branching logic
-    if (key === 'q4') {
-      if (value === "I have") setScreen('q5');
-      else setScreen('s2');
-      return;
-    }
-    if (key === 'q6') {
-      if (["Meaning - doing work that actually matters", "Learning and getting better at something"].includes(value)) setScreen('q7');
-      else setScreen('q8');
-      return;
+    let target = nextScreen;
+    if (key === 'q3') {
+      target = 'q4';
+    } else if (key === 'q4') {
+      target = value === "I have" ? 'q5' : 'q6';
+    } else if (key === 'q5') {
+      target = 'q6';
+    } else if (key === 'q6') {
+      target = ["Meaning - doing work that actually matters", "Learning and getting better at something"].includes(value) ? 'q7' : 'q8';
+    } else if (key === 'q7' || key === 'q8') {
+      target = 'q9';
     }
 
-    setScreen(nextScreen);
+    // Smooth transition
+    setScreen(target);
+  };
+
+  const submitDemographics = async (demoData: any) => {
+    if (!lastDocId) {
+      console.error("No lastDocId found to update demographics.");
+      return;
+    }
+    try {
+      const docRef = doc(db, "responses", lastDocId);
+      await updateDoc(docRef, {
+        demographics: {
+          age: parseInt(demoData.age) || 0,
+          gender: demoData.gender || "Unknown",
+          experience: parseInt(demoData.experience) || 0
+        }
+      });
+      setShowDemoModal(false);
+      alert("Demographic data added successfully.");
+    } catch (e) {
+      handleFirestoreError(e, "update", "responses");
+    }
   };
 
   const calculateArchetype = async () => {
-    setLoadingResult(true);
-    
+    setScreen('loading');
+    // Artificial delay for "Apple" feel
+    await new Promise(resolve => setTimeout(resolve, 2500));
     try {
       // 1. Engagement Index (0-8)
       const motivationMap: { [key: string]: number } = { "Almost always": 3, "Often": 2, "Sometimes": 1, "Rarely": 0 };
@@ -787,7 +1051,8 @@ export default function App() {
       };
 
       try {
-        await addDoc(collection(db, "responses"), finalState);
+        const docRef = await addDoc(collection(db, "responses"), finalState);
+        setLastDocId(docRef.id);
       } catch (e) {
         handleFirestoreError(e, "create", "responses");
       }
@@ -807,12 +1072,11 @@ export default function App() {
         burnoutRisk,
         stabilityScore
       }));
-      setLoadingResult(false);
+
       setScreen('results');
     } catch (e) {
       console.error(`Error in calculateArchetype: ${e instanceof Error ? e.message : String(e)}`);
       // Fallback
-      setLoadingResult(false);
       setScreen('results');
     }
   };
@@ -826,12 +1090,12 @@ export default function App() {
           <button onClick={() => setError(null)} className="mt-2 text-[10px] underline">Dismiss</button>
         </div>
       )}
-      <Dashboard />
+      <Dashboard onManageEntries={() => setView('manage')} />
     </>
   );
 
-  return (
-    <div className="min-h-screen bg-[#0f0f0f] text-white font-sans selection:bg-white selection:text-black">
+  if (view === 'manage') return (
+    <>
       {error && (
         <div className="fixed top-4 right-4 z-[100] bg-red-900/90 border border-red-500 p-4 max-w-[300px] text-xs text-white">
           <div className="font-bold mb-1">Error Detected</div>
@@ -839,267 +1103,223 @@ export default function App() {
           <button onClick={() => setError(null)} className="mt-2 text-[10px] underline">Dismiss</button>
         </div>
       )}
-      {screen !== 'welcome' && screen !== 'results' && !loadingResult && <ProgressBar progress={progress} />}
+      <ManageEntries onBack={() => setView('dashboard')} />
+    </>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#0f0f0f] text-white font-sans selection:bg-white selection:text-black relative overflow-hidden">
+      {/* Background Glow */}
+      <div className="fixed inset-0 pointer-events-none">
+        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-white/5 rounded-full blur-[120px]" />
+        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-white/5 rounded-full blur-[120px]" />
+      </div>
+
+      {error && (
+        <div className="fixed top-4 right-4 z-[100] bg-red-900/90 border border-red-500 p-4 max-w-[300px] text-xs text-white">
+          <div className="font-bold mb-1">Error Detected</div>
+          <div>{error}</div>
+          <button onClick={() => setError(null)} className="mt-2 text-[10px] underline">Dismiss</button>
+        </div>
+      )}
+
+      {screen !== 'welcome' && screen !== 'results' && screen !== 'loading' && screen !== 'dashboard' && (
+        <ProgressBar current={parseInt(screen.replace('q', ''))} total={13} />
+      )}
       
       <AnimatePresence mode="wait">
         {screen === 'welcome' && (
           <ScreenWrapper id="welcome">
-            <div className="text-[#999999] text-[10px] uppercase tracking-[0.3em] mb-8 font-sans tracking-tight-custom">MBA HR Analytics - Live Data Collection</div>
-            <h1 className="text-4xl md:text-5xl font-serif mb-6 leading-tight">Most companies are already profiling their employees.</h1>
-            <p className="text-lg text-[#999999] mb-8 font-sans tracking-tight-custom">8 questions. Find out which HR archetype you are - and what that means for how you work.</p>
-            <p className="text-xs text-[#999999] mb-12 font-sans tracking-tight-custom">Anonymous. Takes 2 minutes. Your answers feed a live presentation.</p>
-            <motion.button 
-              whileTap={{ scale: 0.98 }}
-              onClick={handleStart}
-              className="bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm hover:bg-off-white transition-colors font-sans tracking-tight-custom"
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
             >
-              Find out →
-            </motion.button>
+              <div className="text-[#999999] text-[10px] uppercase tracking-[0.3em] mb-8 font-sans tracking-tight-custom">MBA HR Analytics - Live Data Collection</div>
+              <h1 className="text-4xl md:text-5xl font-serif mb-6 leading-tight">Most companies are already profiling their employees.</h1>
+              <p className="text-lg text-[#999999] mb-8 font-sans tracking-tight-custom">8 questions. Find out which HR archetype you are - and what that means for how you work.</p>
+              <p className="text-xs text-[#999999] mb-12 font-sans tracking-tight-custom">Anonymous. Takes 2 minutes. Your answers feed a live presentation.</p>
+              <button 
+                onClick={handleStart}
+                className="bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm hover:bg-off-white transition-colors font-sans tracking-tight-custom"
+              >
+                Find out →
+              </button>
+            </motion.div>
           </ScreenWrapper>
         )}
 
+        {screen === 'loading' && <CalculatingState />}
+
         {screen === 'q1' && (
           <ScreenWrapper id="q1">
-            <QuestionHeader current={1} total={totalExpectedQuestions} />
+            <QuestionHeader current={1} total={13} />
             <h2 className="text-3xl font-serif mb-12">How often do you feel genuinely motivated in your work or studies?</h2>
             <div className="w-full">
-              <AnswerTile text="Almost always" onClick={() => handleAnswer('q1', 'Almost always', 'q2')} />
-              <AnswerTile text="Often" onClick={() => handleAnswer('q1', 'Often', 'q2')} />
-              <AnswerTile text="Sometimes" onClick={() => handleAnswer('q1', 'Sometimes', 'q2')} />
-              <AnswerTile text="Rarely" onClick={() => handleAnswer('q1', 'Rarely', 'q2')} />
+              <AnswerTile text="Almost always" onClick={() => handleAnswer('q1', 'Almost always', 'q2')} selected={state.q1 === 'Almost always'} />
+              <AnswerTile text="Often" onClick={() => handleAnswer('q1', 'Often', 'q2')} selected={state.q1 === 'Often'} />
+              <AnswerTile text="Sometimes" onClick={() => handleAnswer('q1', 'Sometimes', 'q2')} selected={state.q1 === 'Sometimes'} />
+              <AnswerTile text="Rarely" onClick={() => handleAnswer('q1', 'Rarely', 'q2')} selected={state.q1 === 'Rarely'} />
             </div>
           </ScreenWrapper>
         )}
 
         {screen === 'q2' && (
           <ScreenWrapper id="q2">
-            <QuestionHeader current={2} total={totalExpectedQuestions} />
+            <QuestionHeader current={2} total={13} />
             <h2 className="text-3xl font-serif mb-12">What's your biggest day-to-day challenge?</h2>
             <div className="w-full">
-              <AnswerTile text="Staying focused / avoiding distraction" onClick={() => handleAnswer('q2', 'Staying focused / avoiding distraction', 'q3')} />
-              <AnswerTile text="Managing workload and time" onClick={() => handleAnswer('q2', 'Managing workload and time', 'q3')} />
-              <AnswerTile text="Pressure and stress" onClick={() => handleAnswer('q2', 'Pressure and stress', 'q3')} />
-              <AnswerTile text="Low interest in the work itself" onClick={() => handleAnswer('q2', 'Low interest in the work itself', 'q3')} />
+              <AnswerTile text="Staying focused / avoiding distraction" onClick={() => handleAnswer('q2', 'Staying focused / avoiding distraction', 'q3')} selected={state.q2 === 'Staying focused / avoiding distraction'} />
+              <AnswerTile text="Managing workload and time" onClick={() => handleAnswer('q2', 'Managing workload and time', 'q3')} selected={state.q2 === 'Managing workload and time'} />
+              <AnswerTile text="Pressure and stress" onClick={() => handleAnswer('q2', 'Pressure and stress', 'q3')} selected={state.q2 === 'Pressure and stress'} />
+              <AnswerTile text="Low interest in the work itself" onClick={() => handleAnswer('q2', 'Low interest in the work itself', 'q3')} selected={state.q2 === 'Low interest in the work itself'} />
             </div>
           </ScreenWrapper>
         )}
 
         {screen === 'q3' && (
           <ScreenWrapper id="q3">
-            <QuestionHeader current={3} total={totalExpectedQuestions} />
+            <QuestionHeader current={3} total={13} />
             <h2 className="text-3xl font-serif mb-12">On a typical day, how many hours of genuinely productive work do you get in?</h2>
             <div className="w-full">
-              <AnswerTile text="Less than 2 hours" onClick={() => handleAnswer('q3', 'Less than 2 hours', 's1')} />
-              <AnswerTile text="2–4 hours" onClick={() => handleAnswer('q3', '2–4 hours', 's1')} />
-              <AnswerTile text="4–6 hours" onClick={() => handleAnswer('q3', '4–6 hours', 's1')} />
-              <AnswerTile text="6+ hours" onClick={() => handleAnswer('q3', '6+ hours', 's1')} />
+              <AnswerTile text="Less than 2 hours" onClick={() => handleAnswer('q3', 'Less than 2 hours', 'q4')} selected={state.q3 === 'Less than 2 hours'} />
+              <AnswerTile text="2–4 hours" onClick={() => handleAnswer('q3', '2–4 hours', 'q4')} selected={state.q3 === '2–4 hours'} />
+              <AnswerTile text="4–6 hours" onClick={() => handleAnswer('q3', '4–6 hours', 'q4')} selected={state.q3 === '4–6 hours'} />
+              <AnswerTile text="6+ hours" onClick={() => handleAnswer('q3', '6+ hours', 'q4')} selected={state.q3 === '6+ hours'} />
             </div>
-          </ScreenWrapper>
-        )}
-
-        {screen === 's1' && (
-          <ScreenWrapper id="s1">
-            <div className="text-[#999999] text-[10px] uppercase tracking-[0.3em] mb-8 font-sans tracking-tight-custom">DATA POINT</div>
-            <p className="text-2xl font-serif italic leading-relaxed mb-12">
-              "Three questions in. A real HR system has already assigned you a risk score based on exactly what you just answered. Motivation frequency. Challenge type. Output hours. The next questions determine which archetype you land on."
-            </p>
-            <motion.button 
-              whileTap={{ scale: 0.98 }}
-              onClick={() => setScreen('q4')} 
-              className="bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm font-sans tracking-tight-custom"
-            >
-              Continue →
-            </motion.button>
           </ScreenWrapper>
         )}
 
         {screen === 'q4' && (
           <ScreenWrapper id="q4">
-            <QuestionHeader current={4} total={totalExpectedQuestions} />
+            <QuestionHeader current={4} total={13} />
             <h2 className="text-3xl font-serif mb-12">Have you seriously considered quitting something - a job, course, or program - in the past 12 months?</h2>
             <div className="grid grid-cols-2 gap-4 w-full">
-              <AnswerTile text="I have" onClick={() => handleAnswer('q4', 'I have', 'q5')} />
-              <AnswerTile text="I haven't" onClick={() => handleAnswer('q4', 'I haven\'t', 's2')} />
+              <AnswerTile text="I have" onClick={() => handleAnswer('q4', 'I have', 'q5')} selected={state.q4 === 'I have'} />
+              <AnswerTile text="I haven't" onClick={() => handleAnswer('q4', 'I haven\'t', 'q6')} selected={state.q4 === 'I haven\'t'} />
             </div>
           </ScreenWrapper>
         )}
 
         {screen === 'q5' && (
           <ScreenWrapper id="q5">
-            <QuestionHeader current={5} total={totalExpectedQuestions} />
+            <QuestionHeader current={5} total={13} />
             <h2 className="text-3xl font-serif mb-12">What was mainly driving it?</h2>
             <div className="w-full">
-              <AnswerTile text="The pressure became unsustainable" onClick={() => handleAnswer('q5', 'The pressure became unsustainable', 's2')} />
-              <AnswerTile text="I felt unseen or unsupported" onClick={() => handleAnswer('q5', 'I felt unseen or unsupported', 's2')} />
-              <AnswerTile text="No growth or forward movement" onClick={() => handleAnswer('q5', 'No growth or forward movement', 's2')} />
-              <AnswerTile text="What I signed up for wasn't what I got" onClick={() => handleAnswer('q5', 'What I signed up for wasn\'t what I got', 's2')} />
+              <AnswerTile text="The pressure became unsustainable" onClick={() => handleAnswer('q5', 'The pressure became unsustainable', 'q6')} selected={state.q5 === 'The pressure became unsustainable'} />
+              <AnswerTile text="I felt unseen or unsupported" onClick={() => handleAnswer('q5', 'I felt unseen or unsupported', 'q6')} selected={state.q5 === 'I felt unseen or unsupported'} />
+              <AnswerTile text="No growth or forward movement" onClick={() => handleAnswer('q5', 'No growth or forward movement', 'q6')} selected={state.q5 === 'No growth or forward movement'} />
+              <AnswerTile text="What I signed up for wasn't what I got" onClick={() => handleAnswer('q5', "What I signed up for wasn't what I got", 'q6')} selected={state.q5 === "What I signed up for wasn't what I got"} />
             </div>
-          </ScreenWrapper>
-        )}
-
-        {screen === 's2' && (
-          <ScreenWrapper id="s2">
-            <div className="text-[#999999] text-[10px] uppercase tracking-[0.3em] mb-8 font-sans tracking-tight-custom">DATA POINT</div>
-            <p className="text-2xl font-serif italic leading-relaxed mb-12">
-              "Attrition intent is the most expensive metric in HR analytics. Replacing one employee costs between 50% and 200% of their annual salary. Most companies don't see it coming until the resignation letter arrives. Predictive models catch it an average of 6 months earlier."
-            </p>
-            <motion.button 
-              whileTap={{ scale: 0.98 }}
-              onClick={() => setScreen('q6')} 
-              className="bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm font-sans tracking-tight-custom"
-            >
-              Continue →
-            </motion.button>
           </ScreenWrapper>
         )}
 
         {screen === 'q6' && (
           <ScreenWrapper id="q6">
-            <QuestionHeader current={state.q4 === "I have" ? 6 : 5} total={totalExpectedQuestions} />
+            <QuestionHeader current={6} total={13} />
             <h2 className="text-3xl font-serif mb-12">What motivates you most right now?</h2>
             <div className="w-full">
-              <AnswerTile text="Hitting goals / winning" onClick={() => handleAnswer('q6', 'Hitting goals / winning', 'q8')} />
-              <AnswerTile text="Being recognized for my work" onClick={() => handleAnswer('q6', 'Being recognized for my work', 'q8')} />
-              <AnswerTile text="Financial reward or grades" onClick={() => handleAnswer('q6', 'Financial reward or grades', 'q8')} />
-              <AnswerTile text="Meaning - doing work that actually matters" onClick={() => handleAnswer('q6', 'Meaning - doing work that actually matters', 'q7')} />
-              <AnswerTile text="Learning and getting better at something" onClick={() => handleAnswer('q6', 'Learning and getting better at something', 'q7')} />
+              <AnswerTile text="Hitting goals / winning" onClick={() => handleAnswer('q6', 'Hitting goals / winning', 'q8')} selected={state.q6 === 'Hitting goals / winning'} />
+              <AnswerTile text="Being recognized for my work" onClick={() => handleAnswer('q6', 'Being recognized for my work', 'q8')} selected={state.q6 === 'Being recognized for my work'} />
+              <AnswerTile text="Financial reward or grades" onClick={() => handleAnswer('q6', 'Financial reward or grades', 'q8')} selected={state.q6 === 'Financial reward for grades'} />
+              <AnswerTile text="Meaning - doing work that actually matters" onClick={() => handleAnswer('q6', 'Meaning - doing work that actually matters', 'q7')} selected={state.q6 === 'Meaning - doing work that actually matters'} />
+              <AnswerTile text="Learning and getting better at something" onClick={() => handleAnswer('q6', 'Learning and getting better at something', 'q7')} selected={state.q6 === 'Learning and getting better at something'} />
             </div>
           </ScreenWrapper>
         )}
 
         {screen === 'q7' && (
           <ScreenWrapper id="q7">
-            <QuestionHeader current={state.q4 === "I have" ? 7 : 6} total={totalExpectedQuestions} />
+            <QuestionHeader current={7} total={13} />
             <h2 className="text-3xl font-serif mb-12">Right now do you care more about growing as a person, or doing work that has real impact?</h2>
             <div className="w-full">
-              <AnswerTile text="Growing as a person" onClick={() => handleAnswer('q7', 'Growing as a person', 's3')} />
-              <AnswerTile text="Doing work that has real impact" onClick={() => handleAnswer('q7', 'Doing work that has real impact', 's3')} />
-              <AnswerTile text="Both equally" onClick={() => handleAnswer('q7', 'Both equally', 's3')} />
+              <AnswerTile text="Growing as a person" onClick={() => handleAnswer('q7', 'Growing as a person', 'q9')} selected={state.q7 === 'Growing as a person'} />
+              <AnswerTile text="Doing work that has real impact" onClick={() => handleAnswer('q7', 'Doing work that has real impact', 'q9')} selected={state.q7 === 'Doing work that has real impact'} />
+              <AnswerTile text="Both equally" onClick={() => handleAnswer('q7', 'Both equally', 'q9')} selected={state.q7 === 'Both equally'} />
             </div>
           </ScreenWrapper>
         )}
 
         {screen === 'q8' && (
           <ScreenWrapper id="q8">
-            <QuestionHeader current={state.q4 === "I have" ? 7 : 6} total={totalExpectedQuestions} />
+            <QuestionHeader current={8} total={13} />
             <h2 className="text-3xl font-serif mb-12">How do you prefer your rewards?</h2>
             <div className="w-full">
-              <AnswerTile text="Fast - I want to see results quickly" onClick={() => handleAnswer('q8', 'Fast - I want to see results quickly', 's3')} />
-              <AnswerTile text="Long-term - I can wait for something bigger" onClick={() => handleAnswer('q8', 'Long-term - I can wait for something bigger', 's3')} />
+              <AnswerTile text="Fast - I want to see results quickly" onClick={() => handleAnswer('q8', 'Fast - I want to see results quickly', 'q9')} selected={state.q8 === 'Fast - I want to see results quickly'} />
+              <AnswerTile text="Long-term - I can wait for something bigger" onClick={() => handleAnswer('q8', 'Long-term - I can wait for something bigger', 'q9')} selected={state.q8 === 'Long-term - I can wait for something bigger'} />
             </div>
-          </ScreenWrapper>
-        )}
-
-        {screen === 's3' && (
-          <ScreenWrapper id="s3">
-            <div className="text-[#999999] text-[10px] uppercase tracking-[0.3em] mb-8 font-sans tracking-tight-custom">DATA POINT</div>
-            <p className="text-2xl font-serif italic leading-relaxed mb-12">
-              "Motivation type predicts how someone responds to pressure, feedback, and change more accurately than any performance score. It also determines how a company should manage, reward, and retain you. Last question before your archetype is revealed."
-            </p>
-            <motion.button 
-              whileTap={{ scale: 0.98 }}
-              onClick={() => setScreen('q9')} 
-              className="bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm font-sans tracking-tight-custom"
-            >
-              Continue →
-            </motion.button>
           </ScreenWrapper>
         )}
 
         {screen === 'q9' && (
           <ScreenWrapper id="q9">
-            <QuestionHeader current={state.q4 === "I have" ? 9 : 8} total={totalExpectedQuestions} />
+            <QuestionHeader current={9} total={13} />
             <h2 className="text-3xl font-serif mb-12">When do you actually perform at your best?</h2>
             <div className="grid grid-cols-2 gap-4 w-full">
-              <motion.button 
-                whileTap={{ scale: 0.98 }}
-                onClick={() => handleAnswer('q9', 'Under pressure', 'q10')} 
-                className="border border-border-subtle p-8 flex flex-col items-center gap-4 hover:bg-white hover:text-black transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] uppercase tracking-tight-custom text-[10px] font-sans"
-              >
-                <Zap size={24} />
-                <span>Under pressure<br/><span className="opacity-50 lowercase">deadlines activate me</span></span>
-              </motion.button>
-              <motion.button 
-                whileTap={{ scale: 0.98 }}
-                onClick={() => handleAnswer('q9', 'With structure', 'q10')} 
-                className="border border-border-subtle p-8 flex flex-col items-center gap-4 hover:bg-white hover:text-black transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] uppercase tracking-tight-custom text-[10px] font-sans"
-              >
-                <ClipboardList size={24} />
-                <span>With structure<br/><span className="opacity-50 lowercase">I need a clear system</span></span>
-              </motion.button>
-              <motion.button 
-                whileTap={{ scale: 0.98 }}
-                onClick={() => handleAnswer('q9', 'When I\'m curious', 'q10')} 
-                className="border border-border-subtle p-8 flex flex-col items-center gap-4 hover:bg-white hover:text-black transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] uppercase tracking-tight-custom text-[10px] font-sans"
-              >
-                <Search size={24} />
-                <span>When I'm curious<br/><span className="opacity-50 lowercase">interest drives output</span></span>
-              </motion.button>
-              <motion.button 
-                whileTap={{ scale: 0.98 }}
-                onClick={() => handleAnswer('q9', 'When I\'m rested', 'q10')} 
-                className="border border-border-subtle p-8 flex flex-col items-center gap-4 hover:bg-white hover:text-black transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] uppercase tracking-tight-custom text-[10px] font-sans"
-              >
-                <Battery size={24} />
-                <span>When I'm rested<br/><span className="opacity-50 lowercase">recovery is my fuel</span></span>
-              </motion.button>
+              {[
+                { label: 'Under pressure', sub: 'deadlines activate me', icon: <Zap size={24} />, val: 'Under pressure' },
+                { label: 'With structure', sub: 'I need a clear system', icon: <ClipboardList size={24} />, val: 'With structure' },
+                { label: 'When I\'m curious', sub: 'interest drives output', icon: <Search size={24} />, val: 'When I\'m curious' },
+                { label: 'When I\'m rested', sub: 'recovery is my fuel', icon: <Battery size={24} />, val: 'When I\'m rested' }
+              ].map(opt => (
+                <button 
+                  key={opt.val}
+                  onClick={() => handleAnswer('q9', opt.val, 'q10')} 
+                  className={`border p-8 flex flex-col items-center gap-4 transition-all duration-300 uppercase tracking-tight-custom text-[10px] font-sans relative overflow-hidden ${
+                    state.q9 === opt.val ? 'bg-white text-black border-white' : 'border-border-subtle hover:border-white/40 bg-black text-white'
+                  }`}
+                >
+                  <div className="relative z-30">{opt.icon}</div>
+                  <span className="relative z-30">{opt.label}<br/><span className={`opacity-50 lowercase ${state.q9 === opt.val ? 'text-black/60' : ''}`}>{opt.sub}</span></span>
+                </button>
+              ))}
             </div>
           </ScreenWrapper>
         )}
 
         {screen === 'q10' && (
           <ScreenWrapper id="q10">
-            <QuestionHeader current={state.q4 === "I have" ? 10 : 9} total={totalExpectedQuestions} />
-            <h2 className="text-2xl font-serif mb-2">Drag to rank what impacts your performance most.</h2>
+            <QuestionHeader current={10} total={13} />
+            <h2 className="text-2xl font-serif mb-2">Rank what impacts your performance most.</h2>
             <p className="text-[10px] text-[#999999] mb-8 uppercase tracking-[0.2em] font-sans tracking-tight-custom">↑ Most important at top</p>
             
-            <Reorder.Group axis="y" values={state.q10} onReorder={(newOrder) => setState(prev => ({ ...prev, q10: newOrder }))} className="w-full space-y-2 mb-8">
-              {state.q10.map(item => (
+            <Reorder.Group 
+              axis="y" 
+              values={state.q10} 
+              onReorder={(newOrder) => setState(prev => ({ ...prev, q10: newOrder }))}
+              className="w-full space-y-2 mb-8"
+            >
+              {state.q10.map((item) => (
                 <Reorder.Item 
                   key={item} 
-                  value={item} 
-                  className="p-6 border border-border-subtle bg-black flex items-center gap-4 cursor-grab active:cursor-grabbing active:scale-[1.02] active:shadow-xl active:shadow-white/5 transition-all font-sans tracking-tight-custom"
+                  value={item}
+                  className="p-6 border border-border-subtle bg-black flex items-center justify-between gap-4 cursor-grab active:cursor-grabbing font-sans tracking-tight-custom"
                 >
-                  <GripVertical size={18} className="text-[#444444]" />
                   <span className="uppercase tracking-widest text-xs font-medium">{item}</span>
+                  <div className="text-[#444444]">
+                    <ArrowUp size={14} className="mb-1" />
+                    <ArrowDown size={14} />
+                  </div>
                 </Reorder.Item>
               ))}
             </Reorder.Group>
             
             <div className="text-[10px] text-[#999999] mb-8 uppercase tracking-[0.2em] font-sans tracking-tight-custom">↓ Least important at bottom</div>
 
-            <AnimatePresence>
-              {showMicroFeedback && (
-                <motion.div 
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  className="text-xs text-white italic mb-4 font-serif"
-                >
-                  "Most people underestimate how much {state.q10[0].toLowerCase()} affects them."
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            <motion.button 
-              whileTap={{ scale: 0.98 }}
+            <button 
               onClick={() => {
-                setShowMicroFeedback(true);
-                setTimeout(() => {
-                  setShowMicroFeedback(false);
-                  setScreen('q11');
-                }, 2000);
+                setScreen('q11');
               }} 
               className="bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm w-full font-sans tracking-tight-custom"
             >
               Lock in ranking →
-            </motion.button>
+            </button>
           </ScreenWrapper>
         )}
 
         {screen === 'q11' && (
           <ScreenWrapper id="q11">
-            <QuestionHeader current={state.q4 === "I have" ? 11 : 10} total={totalExpectedQuestions} />
+            <QuestionHeader current={11} total={13} />
             <h2 className="text-2xl font-serif mb-8">How true was each of these in the last month?</h2>
             <div className="w-full space-y-10 mb-12">
               {[
@@ -1125,26 +1345,26 @@ export default function App() {
                 </div>
               ))}
             </div>
-            <motion.button 
-              whileTap={{ scale: 0.98 }}
+            <button 
               disabled={Object.keys(state.q11).length < 3}
-              onClick={() => setScreen('q12')} 
+              onClick={() => {
+                setScreen('q12');
+              }} 
               className={`bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm w-full font-sans tracking-tight-custom ${Object.keys(state.q11).length < 3 ? 'opacity-50' : ''}`}
             >
               Continue →
-            </motion.button>
+            </button>
           </ScreenWrapper>
         )}
 
         {screen === 'q12' && (
           <ScreenWrapper id="q12">
-            <QuestionHeader current={state.q4 === "I have" ? 12 : 11} total={totalExpectedQuestions} />
+            <QuestionHeader current={12} total={13} />
             <h2 className="text-2xl font-serif mb-2">How comfortable are you with employers tracking your productivity?</h2>
             <p className="text-xs text-[#999999] mb-12 font-sans tracking-tight-custom">(keystrokes, time on tasks, output data)</p>
             <div className="flex justify-between w-full mb-8">
               {[1, 2, 3, 4, 5].map(n => (
-                <motion.button
-                  whileTap={{ scale: 0.9 }}
+                <button
                   key={n}
                   onClick={() => setState(prev => ({ ...prev, q12: n }))}
                   className={`w-14 h-14 border border-border-subtle flex items-center justify-center text-lg font-serif transition-all duration-300 ${
@@ -1152,27 +1372,28 @@ export default function App() {
                   }`}
                 >
                   {n}
-                </motion.button>
+                </button>
               ))}
             </div>
             <div className="flex justify-between w-full text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-12 font-sans tracking-tight-custom">
               <span>Hard no</span>
               <span>Completely fine</span>
             </div>
-            <motion.button 
-              whileTap={{ scale: 0.98 }}
+            <button 
               disabled={state.q12 === 0}
-              onClick={() => setScreen('q13')} 
+              onClick={() => {
+                setScreen('q13');
+              }} 
               className={`bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm w-full font-sans tracking-tight-custom ${state.q12 === 0 ? 'opacity-50' : ''}`}
             >
               Continue →
-            </motion.button>
+            </button>
           </ScreenWrapper>
         )}
 
         {screen === 'q13' && (
           <ScreenWrapper id="q13">
-            <QuestionHeader current={state.q4 === "I have" ? 13 : 12} total={totalExpectedQuestions} />
+            <QuestionHeader current={13} total={13} />
             <h2 className="text-2xl font-serif mb-8">One thing that would genuinely change your performance or motivation right now:</h2>
             <textarea
               className="w-full h-40 bg-white/5 border border-border-subtle p-6 text-white placeholder:text-[#444444] mb-8 outline-none focus:border-white/30 transition-all font-sans tracking-tight-custom text-sm"
@@ -1180,18 +1401,15 @@ export default function App() {
               value={state.q13}
               onChange={(e) => setState(prev => ({ ...prev, q13: e.target.value }))}
             />
-            <motion.button 
-              whileTap={{ scale: 0.98 }}
+            <button 
               onClick={calculateArchetype} 
               className="bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm w-full mb-6 font-sans tracking-tight-custom"
             >
               Submit →
-            </motion.button>
+            </button>
             <button onClick={calculateArchetype} className="text-[#999999] text-[10px] uppercase tracking-[0.3em] hover:text-white transition-colors font-sans tracking-tight-custom">Skip this →</button>
           </ScreenWrapper>
         )}
-
-        {loadingResult && <CalculatingState />}
 
         {screen === 'results' && state.archetype && (
           <ScreenWrapper id="results">
@@ -1229,15 +1447,21 @@ export default function App() {
             </div>
 
             <div className="w-full h-[1px] bg-white/10 mb-10" />
-            <div className="text-lg leading-[1.8] text-left mb-12 font-sans tracking-tight-custom">
+            <div className="text-sm leading-[1.8] text-left mb-12 font-sans tracking-tight-custom text-[#cccccc] bg-white/5 p-8 border border-white/5">
               <Markdown>{ARCHETYPES[Object.keys(ARCHETYPES).find(k => ARCHETYPES[k].name === state.archetype)!].body}</Markdown>
             </div>
             <div className="text-[#999999] text-[10px] uppercase tracking-[0.2em] mb-12 font-sans tracking-tight-custom">Your response has been recorded anonymously for the class presentation.</div>
             
-            <LiveStatsTicker />
+            <LiveStatsTicker onOpenDemographics={() => setShowDemoModal(true)} />
           </ScreenWrapper>
         )}
       </AnimatePresence>
+
+      <DemographicModal 
+        isOpen={showDemoModal} 
+        onClose={() => setShowDemoModal(false)} 
+        onSubmit={submitDemographics} 
+      />
     </div>
   );
 }
