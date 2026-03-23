@@ -568,7 +568,7 @@ const Dashboard = ({ onManageEntries }: { onManageEntries: () => void }) => {
         <div className="bg-white/5 p-10 border border-border-subtle">
           <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Live Qualitative Insights</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {responses.filter(r => r.q13 && r.q13.trim()).slice(0, 10).map(r => (
+            {responses.filter(r => r.q13 && r.q13.trim()).slice(0, 5).map(r => (
               <div 
                 key={r.id}
                 className="p-8 border border-border-subtle bg-white/[0.02] text-sm leading-relaxed font-serif italic"
