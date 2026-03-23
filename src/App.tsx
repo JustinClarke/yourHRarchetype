@@ -565,7 +565,7 @@ const Dashboard = ({ onManageEntries }: { onManageEntries: () => void }) => {
         </div>
 
         {/* Open Text Feed */}
-        <div className="bg-white/5 p-10 border border-border-subtle">
+        {/* <div className="bg-white/5 p-10 border border-border-subtle">
           <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Live Qualitative Insights</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {responses.filter(r => r.q13 && r.q13.trim()).slice(0, 5).map(r => (
@@ -577,7 +577,7 @@ const Dashboard = ({ onManageEntries }: { onManageEntries: () => void }) => {
               </div>
             ))}
           </div>
-        </div>
+        </div> */}
       </div>
     </motion.div>
   );
