@@ -264,7 +264,75 @@ const Dashboard = ({ onManageEntries }: { onManageEntries: () => void }) => {
     document.body.removeChild(link);
   };
 
-  if (loading) return <div className="min-h-screen bg-black text-white flex items-center justify-center font-sans tracking-tight-custom">Loading...</div>;
+  const exportPresentationNotes = () => {
+    if (responses.length === 0) return;
+
+    const total = responses.length;
+    const atRisk = responses.filter(r => r.q4 === "I have").length;
+    const riskPercent = Math.round((atRisk / total) * 100);
+
+    const archetypes = responses.reduce((acc: any, r) => {
+      acc[r.archetype] = (acc[r.archetype] || 0) + 1;
+      return acc;
+    }, {});
+    const topArchetype = Object.entries(archetypes).sort((a: any, b: any) => b[1] - a[1])[0]?.[0] || 'N/A';
+
+    const burnoutSignals = responses.filter(r => 
+      r.engagementIndex >= 5 && 
+      r.q11["I had enough time to do good work"] === "Rarely" &&
+      r.q10[0] === "Workload level"
+    );
+    const burnoutPercent = Math.round((burnoutSignals.length / total) * 100);
+
+    const q5Counts = responses.filter(r => r.q4 === "I have").reduce((acc: any, r) => {
+      if (r.q5) acc[r.q5] = (acc[r.q5] || 0) + 1;
+      return acc;
+    }, {});
+    const topQ5 = Object.entries(q5Counts).sort((a: any, b: any) => b[1] - a[1])[0]?.[0] || 'N/A';
+
+    const content = `
+WORKFORCE INTELLIGENCE - PRESENTATION NOTES
+Date: ${new Date().toLocaleDateString()}
+--------------------------------------------------
+
+KEY METRICS:
+- Total Responses: ${total}
+- Dominant Archetype: ${topArchetype}
+- Attrition Risk: ${riskPercent}% of the cohort has considered quitting in the last 12 months.
+- Silent Burnout: ${burnoutPercent}% are highly engaged but structurally overloaded.
+
+CRITICAL FINDINGS:
+- The primary driver for those at risk of leaving is: "${topQ5}".
+- Focus retention efforts on the ${topArchetype} cohort, as they represent the largest segment of your workforce.
+
+RECOMMENDED TALKING POINTS:
+1. "We have collected data from ${total} individuals, giving us a clear picture of our organizational health."
+2. "Our most pressing issue is that ${riskPercent}% of our workforce is a flight risk, primarily due to '${topQ5}'."
+3. "We must also watch out for our top performers: ${burnoutPercent}% are showing signs of silent burnout—they are engaged but lack the time to do good work."
+    `.trim();
+
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8;' });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    link.setAttribute("href", url);
+    link.setAttribute("download", `presentation_notes_${new Date().toISOString().split('T')[0]}.txt`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  if (loading) return (
+    <div className="min-h-screen bg-black flex flex-col p-12">
+      <div className="w-64 h-8 bg-white/5 animate-pulse mb-12 rounded-sm" />
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className="h-40 bg-white/5 animate-pulse rounded-sm" />
+        <div className="h-40 bg-white/5 animate-pulse rounded-sm" />
+        <div className="h-40 bg-white/5 animate-pulse rounded-sm" />
+      </div>
+      <div className="h-96 bg-white/5 animate-pulse mt-8 rounded-sm" />
+    </div>
+  );
 
   const navItems = [
     { id: 'overview', label: 'Overview', icon: <Home size={14} /> },
@@ -291,14 +359,14 @@ const Dashboard = ({ onManageEntries }: { onManageEntries: () => void }) => {
               <button
                 key={item.id}
                 onClick={() => setActivePanel(item.id)}
-                className={`w-full flex items-center gap-3 px-4 py-3 text-[11px] uppercase tracking-widest transition-all rounded-sm ${
+                className={`w-full flex items-center gap-3 px-4 py-3 text-left text-[11px] uppercase tracking-widest transition-all rounded-sm ${
                   activePanel === item.id 
                     ? 'bg-white text-black font-bold' 
                     : 'text-white/60 hover:bg-white/5 hover:text-white'
                 }`}
               >
                 {item.icon}
-                {item.label}
+                <span className="leading-tight">{item.label}</span>
               </button>
             ))}
           </nav>
@@ -324,6 +392,12 @@ const Dashboard = ({ onManageEntries }: { onManageEntries: () => void }) => {
                 className="w-full text-left text-[9px] uppercase tracking-widest text-white/40 hover:text-white flex items-center justify-between group"
               >
                 Export CSV <Download size={10} className="opacity-0 group-hover:opacity-100 transition-all" />
+              </button>
+              <button 
+                onClick={exportPresentationNotes}
+                className="w-full text-left text-[9px] uppercase tracking-widest text-white/40 hover:text-white flex items-center justify-between group"
+              >
+                Export Notes <FileText size={10} className="opacity-0 group-hover:opacity-100 transition-all" />
               </button>
             </div>
           </div>
@@ -813,22 +887,24 @@ const ArchetypePanel = ({ responses }: { responses: any[] }) => {
         
         <div className="lg:col-span-2 bg-white/5 border border-white/10 p-8">
           <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Root Cause Analysis (Q5)</h3>
-          <div className="h-[200px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={q5Data} layout="vertical" margin={{ left: 100, right: 40 }}>
-                <XAxis type="number" hide domain={[0, 100]} />
-                <YAxis 
-                  dataKey="name" 
-                  type="category" 
-                  axisLine={false} 
-                  tickLine={false} 
-                  tick={{ fill: '#ffffff40', fontSize: 8 }}
-                  width={100}
-                />
-                <Tooltip content={<CustomTooltip />} cursor={{ fill: '#ffffff05' }} />
-                <Bar dataKey="value" fill="#ef4444" radius={[0, 2, 2, 0]} barSize={12} unit="%" />
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="space-y-6 mt-8">
+            {q5Data.map((item: any) => (
+              <div key={item.name} className="flex items-center gap-4">
+                <div className="w-32 shrink-0 text-[10px] text-white/40 uppercase tracking-widest text-left leading-tight">
+                  {item.name}
+                </div>
+                <div className="flex-grow h-3 bg-white/5 rounded-r-sm relative group">
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${item.value}%` }}
+                    className="h-full bg-red-500 rounded-r-sm"
+                  />
+                  <div className="absolute left-full ml-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-mono text-white">
+                    {item.value}%
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
           <div className="mt-6 pt-6 border-t border-white/5">
             <div className="text-[10px] text-white/60 italic">
@@ -1098,22 +1174,27 @@ const PerformancePanel = ({ responses }: { responses: any[] }) => {
               <span className="text-white font-bold">{delta}</span> points ahead of second place
             </div>
           </div>
-          <div className="h-[300px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={sortedFactors} layout="vertical" margin={{ left: 100, right: 40 }}>
-                <XAxis type="number" hide />
-                <YAxis 
-                  dataKey="name" 
-                  type="category" 
-                  axisLine={false} 
-                  tickLine={false} 
-                  tick={{ fill: '#ffffff40', fontSize: 8 }}
-                  width={100}
-                />
-                <Tooltip content={<CustomTooltip />} cursor={{ fill: '#ffffff05' }} />
-                <Bar dataKey="value" fill="#ffffff" radius={[0, 2, 2, 0]} barSize={12} unit=" pts" />
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="space-y-6 mt-8">
+            {sortedFactors.map((item: any) => {
+              const maxFactorValue = Math.max(...sortedFactors.map((f: any) => f.value), 1);
+              return (
+                <div key={item.name} className="flex items-center gap-4">
+                  <div className="w-32 shrink-0 text-[10px] text-white/40 uppercase tracking-widest text-left leading-tight">
+                    {item.name}
+                  </div>
+                  <div className="flex-grow h-3 bg-white/5 rounded-r-sm relative group">
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${(item.value / maxFactorValue) * 100}%` }}
+                      className="h-full bg-white rounded-r-sm"
+                    />
+                    <div className="absolute left-full ml-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-mono text-white">
+                      {item.value} pts
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -1255,22 +1336,24 @@ const TrustPanel = ({ responses }: { responses: any[] }) => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         <div className="bg-white/5 border border-white/10 p-8">
           <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Comfort × Archetype</h3>
-          <div className="h-[300px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={archetypeComfort} layout="vertical" margin={{ left: 100, right: 40 }}>
-                <XAxis type="number" hide domain={[0, 5]} />
-                <YAxis 
-                  dataKey="name" 
-                  type="category" 
-                  axisLine={false} 
-                  tickLine={false} 
-                  tick={{ fill: '#ffffff40', fontSize: 8 }}
-                  width={100}
-                />
-                <Tooltip content={<CustomTooltip />} cursor={{ fill: '#ffffff05' }} />
-                <Bar dataKey="value" fill="#ffffff" radius={[0, 2, 2, 0]} barSize={12} />
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="space-y-6 mt-8">
+            {archetypeComfort.map((item: any) => (
+              <div key={item.name} className="flex items-center gap-4">
+                <div className="w-32 shrink-0 text-[10px] text-white/40 uppercase tracking-widest text-left leading-tight">
+                  {item.name}
+                </div>
+                <div className="flex-grow h-3 bg-white/5 rounded-r-sm relative group">
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${(item.value / 5) * 100}%` }}
+                    className="h-full bg-white rounded-r-sm"
+                  />
+                  <div className="absolute left-full ml-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-mono text-white">
+                    {item.value}
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 
