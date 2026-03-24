@@ -22,6 +22,9 @@ export interface QuizState {
   q11: { [key: string]: string };
   q12: number;
   q13: string;
+  workContext?: string;
+  managerQuality?: string;
+  workMode?: string;
   archetype?: Archetype;
   subtype?: string;
   topFactor?: string;
@@ -37,4 +40,9 @@ export interface QuizState {
   overloadIndex?: number;
   burnoutRisk?: boolean;
   stabilityScore?: number;
+  demographics?: {
+    age: number;
+    gender: string;
+    experience: number;
+  };
 }

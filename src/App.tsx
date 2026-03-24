@@ -4,18 +4,58 @@ import {
   Zap, 
   ClipboardList, 
   Search, 
-  Battery,
-  Share2,
-  Check,
-  Loader2,
-  ArrowUp,
-  ArrowDown
+  Battery, 
+  Share2, 
+  Check, 
+  Loader2, 
+  ArrowUp, 
+  ArrowDown, 
+  Layout, 
+  Layers, 
+  AlertTriangle, 
+  Lock, 
+  Users, 
+  Activity, 
+  Home, 
+  BarChart3, 
+  ShieldAlert, 
+  Gauge, 
+  Eye, 
+  UserCircle, 
+  MessageSquare, 
+  Download, 
+  ExternalLink, 
+  Maximize2, 
+  Minimize2, 
+  Clock, 
+  TrendingUp, 
+  TrendingDown, 
+  AlertCircle, 
+  MoreVertical, 
+  Trash2, 
+  X,
+  FileText,
+  Menu,
+  CheckCircle2
 } from 'lucide-react';
 import { db } from './firebase';
-import { collection, addDoc, serverTimestamp, onSnapshot, query, orderBy, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, onSnapshot, query, orderBy, doc, updateDoc, deleteDoc, getDoc } from 'firebase/firestore';
 import { Archetype, QuizState } from './types';
 import Markdown from 'react-markdown';
 import { motion, AnimatePresence, Reorder } from 'motion/react';
+import { 
+  BarChart, 
+  Bar, 
+  PieChart,
+  Pie,
+  XAxis, 
+  YAxis, 
+  CartesianGrid, 
+  Tooltip, 
+  Legend, 
+  ResponsiveContainer,
+  Cell
+} from 'recharts';
 
 // --- Constants & Data ---
 
@@ -154,11 +194,12 @@ const AnswerTile = ({ text, onClick, selected = false, icon }: {
 const Dashboard = ({ onManageEntries }: { onManageEntries: () => void }) => {
   const [responses, setResponses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activePanel, setActivePanel] = useState('overview');
+  const [presentationMode, setPresentationMode] = useState(false);
 
   useEffect(() => {
     const q = query(collection(db, "responses"), orderBy("timestamp", "desc"));
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      console.log(`Dashboard received ${snapshot.docs.length} documents.`);
       setResponses(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
       setLoading(false);
     }, (error) => {
@@ -168,418 +209,1284 @@ const Dashboard = ({ onManageEntries }: { onManageEntries: () => void }) => {
     return () => unsubscribe();
   }, []);
 
+  // Presentation Mode Keyboard Navigation
+  useEffect(() => {
+    if (!presentationMode) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPresentationMode(false);
+      const panels = ['overview', 'archetypes', 'risk', 'performance', 'trust', 'demographics', 'live'];
+      const currentIndex = panels.indexOf(activePanel);
+      if (e.key === 'ArrowRight') {
+        setActivePanel(panels[(currentIndex + 1) % panels.length]);
+      } else if (e.key === 'ArrowLeft') {
+        setActivePanel(panels[(currentIndex - 1 + panels.length) % panels.length]);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [presentationMode, activePanel]);
+
+  const exportCSV = () => {
+    if (responses.length === 0) return;
+    
+    const headers = [
+      "ID", "Timestamp", "Archetype", "Engagement", "Risk", "Motivation", "Confidence", "Overload", 
+      "Age", "Gender", "Experience", "Work Context", "Manager Quality", "Work Mode", "Feedback"
+    ];
+    
+    const rows = responses.map(r => [
+      r.id,
+      r.timestamp?.toDate ? r.timestamp.toDate().toISOString() : '',
+      r.archetype,
+      r.engagementIndex,
+      r.attritionRiskScore,
+      r.motivationScore,
+      r.confidenceScore,
+      r.overloadIndex,
+      r.demographics?.age || '',
+      r.demographics?.gender || '',
+      r.demographics?.experience || '',
+      r.workContext || '',
+      r.managerQuality || '',
+      r.workMode || '',
+      `"${(r.q13 || '').replace(/"/g, '""')}"`
+    ]);
+
+    const csvContent = [headers, ...rows].map(e => e.join(",")).join("\n");
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    link.setAttribute("href", url);
+    link.setAttribute("download", `workforce_intelligence_export_${new Date().toISOString().split('T')[0]}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   if (loading) return <div className="min-h-screen bg-black text-white flex items-center justify-center font-sans tracking-tight-custom">Loading...</div>;
 
-  if (responses.length === 0) {
-    return (
-      <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center p-6 text-center font-sans tracking-tight-custom">
-        <h1 className="text-3xl font-serif mb-4">Dashboard Ready</h1>
-        <p className="text-[#999999] text-sm mb-8">No responses recorded in your Firestore database yet.</p>
-        <div className="flex gap-4">
-          <button onClick={() => window.location.reload()} className="border border-border-subtle px-8 py-4 uppercase tracking-widest text-[10px] hover:bg-white/10 transition-colors">Refresh Data</button>
-          <button 
-            onClick={async () => {
-              try {
-                await addDoc(collection(db, "responses"), {
-                  q1: "Often", q2: "Workload", q3: "4-6h", q4: "I haven't", q6: "Meaning", q9: "Pressure", 
-                  q10: ["Workload"], q11: {}, q12: 4, q13: "Test response", archetype: "The Purposeful Driver", 
-                  timestamp: serverTimestamp(), completionSeconds: 45
-                });
-              } catch (e) {
-                console.error(e);
-              }
-            }} 
-            className="border border-border-subtle px-8 py-4 uppercase tracking-widest text-[10px] hover:bg-white/10 transition-colors"
-          >
-            Submit Test Entry
-          </button>
+  const navItems = [
+    { id: 'overview', label: 'Overview', icon: <Home size={14} /> },
+    { id: 'archetypes', label: 'Archetype Analysis', icon: <Layers size={14} /> },
+    { id: 'risk', label: 'Risk Intelligence', icon: <ShieldAlert size={14} /> },
+    { id: 'performance', label: 'Performance Drivers', icon: <Gauge size={14} /> },
+    { id: 'trust', label: 'Tracking & Trust', icon: <Lock size={14} /> },
+    { id: 'demographics', label: 'Demographics', icon: <Users size={14} /> },
+    { id: 'live', label: 'Live Feed', icon: <Activity size={14} /> },
+  ];
+
+  return (
+    <div className={`min-h-screen bg-black text-white font-sans tracking-tight-custom flex ${presentationMode ? 'overflow-hidden' : ''}`}>
+      {/* Sidebar */}
+      {!presentationMode && (
+        <div className="w-[220px] h-screen fixed left-0 top-0 border-r border-white/10 bg-[#050505] flex flex-col z-50">
+          <div className="p-6 border-b border-white/10">
+            <div className="text-[10px] uppercase tracking-[0.4em] text-white/40 mb-1">Intelligence System</div>
+            <div className="text-xs font-bold uppercase tracking-[0.2em]">Workforce Intelligence</div>
+          </div>
+          
+          <nav className="flex-grow py-6 px-3 space-y-1">
+            {navItems.map(item => (
+              <button
+                key={item.id}
+                onClick={() => setActivePanel(item.id)}
+                className={`w-full flex items-center gap-3 px-4 py-3 text-[11px] uppercase tracking-widest transition-all rounded-sm ${
+                  activePanel === item.id 
+                    ? 'bg-white text-black font-bold' 
+                    : 'text-white/60 hover:bg-white/5 hover:text-white'
+                }`}
+              >
+                {item.icon}
+                {item.label}
+              </button>
+            ))}
+          </nav>
+
+          <div className="p-6 border-t border-white/10 space-y-6">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse" />
+                <span className="text-[9px] uppercase tracking-widest text-white/40">Live</span>
+              </div>
+              <span className="text-xs font-mono">{responses.length}</span>
+            </div>
+            
+            <div className="space-y-2">
+              <button 
+                onClick={onManageEntries}
+                className="w-full text-left text-[9px] uppercase tracking-widest text-white/40 hover:text-white flex items-center justify-between group"
+              >
+                Manage Entries <ExternalLink size={10} className="opacity-0 group-hover:opacity-100 transition-all" />
+              </button>
+              <button 
+                onClick={exportCSV}
+                className="w-full text-left text-[9px] uppercase tracking-widest text-white/40 hover:text-white flex items-center justify-between group"
+              >
+                Export CSV <Download size={10} className="opacity-0 group-hover:opacity-100 transition-all" />
+              </button>
+            </div>
+          </div>
         </div>
+      )}
+
+      {/* Main Content */}
+      <div className={`flex-grow ${!presentationMode ? 'ml-[220px]' : ''} h-screen overflow-y-auto relative`}>
+        {/* Top Bar */}
+        {!presentationMode && (
+          <div className="sticky top-0 w-full h-16 border-b border-white/10 bg-black/80 backdrop-blur-md z-40 px-8 flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <h2 className="text-xs uppercase tracking-[0.3em] font-bold text-white/80">
+                {navItems.find(n => n.id === activePanel)?.label}
+              </h2>
+              <div className="h-4 w-[1px] bg-white/10" />
+              <span className="text-[10px] uppercase tracking-widest text-white/40">
+                N={responses.length} Responses
+              </span>
+            </div>
+            <button 
+              onClick={() => setPresentationMode(true)}
+              className="flex items-center gap-2 text-[9px] uppercase tracking-widest border border-white/10 px-3 py-1.5 hover:bg-white/5 transition-all"
+            >
+              <Maximize2 size={12} />
+              Presentation Mode
+            </button>
+          </div>
+        )}
+
+        {/* Presentation Indicator */}
+        {presentationMode && (
+          <div className="fixed top-8 right-8 z-[100] flex items-center gap-4">
+            <div className="bg-white/10 backdrop-blur-md border border-white/20 px-4 py-2 rounded-full flex items-center gap-3">
+              <span className="text-[9px] uppercase tracking-widest text-white/60">Presentation Mode</span>
+              <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse" />
+              <button onClick={() => setPresentationMode(false)} className="hover:text-red-500 transition-colors">
+                <X size={14} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Panel Content */}
+        <div className={`p-8 md:p-12 max-w-7xl mx-auto ${presentationMode ? 'scale-110 origin-top transition-transform duration-700' : ''}`}>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activePanel}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {activePanel === 'overview' && <OverviewPanel responses={responses} />}
+              {activePanel === 'archetypes' && <ArchetypePanel responses={responses} />}
+              {activePanel === 'risk' && <RiskPanel responses={responses} />}
+              {activePanel === 'performance' && <PerformancePanel responses={responses} />}
+              {activePanel === 'trust' && <TrustPanel responses={responses} />}
+              {activePanel === 'demographics' && <DemographicsPanel responses={responses} />}
+              {activePanel === 'live' && <LiveFeedPanel responses={responses} />}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// --- Dashboard Panels ---
+
+const PanelHeader = ({ title, subtitle }: { title: string, subtitle: string }) => (
+  <div className="mb-12">
+    <div className="flex items-center gap-3 mb-4">
+      <div className="h-[1px] w-8 bg-white/20" />
+      <span className="text-[10px] uppercase tracking-[0.4em] text-white/40">{subtitle}</span>
+    </div>
+    <h1 className="text-4xl md:text-5xl font-serif text-white">{title}</h1>
+    <div className="mt-4 text-[9px] font-mono text-white/20 uppercase tracking-widest">
+      Last Updated: {new Date().toLocaleTimeString()} // System_Live
+    </div>
+  </div>
+);
+
+const StatCard = ({ label, value, icon, color = "text-white" }: { label: string, value: any, icon: React.ReactNode, color?: string }) => (
+  <div className="bg-white/5 border border-white/10 p-6 flex flex-col items-center justify-center text-center">
+    <div className="text-white/20 mb-3">{icon}</div>
+    <div className={`text-4xl font-serif mb-2 ${color}`}>{value}</div>
+    <div className="text-[9px] uppercase tracking-[0.2em] text-white/40 font-bold">{label}</div>
+  </div>
+);
+
+const SplitBar = ({ label, leftLabel, rightLabel, leftValue, total }: { label: string, leftLabel: string, rightLabel: string, leftValue: number, total: number }) => {
+  const leftPercent = total > 0 ? (leftValue / total) * 100 : 50;
+  return (
+    <div className="space-y-4">
+      <div className="text-[9px] uppercase tracking-widest text-white/60 text-center">{label}</div>
+      <div className="flex justify-between text-[8px] uppercase tracking-widest text-white/40">
+        <span>{leftLabel}</span>
+        <span>{rightLabel}</span>
+      </div>
+      <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden flex">
+        <div className="h-full bg-white transition-all duration-1000" style={{ width: `${leftPercent}%` }} />
+        <div className="h-full bg-white/20 transition-all duration-1000" style={{ width: `${100 - leftPercent}%` }} />
+      </div>
+      <div className="flex justify-between text-[10px] font-mono">
+        <span>{Math.round(leftPercent)}%</span>
+        <span>{Math.round(100 - leftPercent)}%</span>
+      </div>
+    </div>
+  );
+};
+
+const CustomTooltip = ({ active, payload, label }: any) => {
+  if (active && payload && payload.length) {
+    return (
+      <div className="bg-black border border-white/20 p-3 backdrop-blur-md">
+        <p className="text-[10px] uppercase tracking-widest text-white/40 mb-1">{label}</p>
+        <p className="text-sm font-serif text-white">{payload[0].value}{typeof payload[0].value === 'number' && payload[0].unit ? payload[0].unit : ''}</p>
       </div>
     );
   }
+  return null;
+};
 
-  const totalResponses = responses.length;
-  const avgTime = totalResponses > 0 
-    ? (responses.reduce((acc, r) => acc + (r.completionSeconds || 0), 0) / totalResponses).toFixed(1)
-    : 0;
-
-  const avgEngagement = totalResponses > 0
-    ? (responses.reduce((acc, r) => acc + (r.engagementIndex || 0), 0) / totalResponses).toFixed(1)
-    : 0;
-
-  const avgRisk = totalResponses > 0
-    ? (responses.reduce((acc, r) => acc + (r.attritionRiskScore || 0), 0) / totalResponses).toFixed(1)
-    : 0;
-
-  const overloadCount = responses.filter(r => (r.overloadIndex || 0) >= 2).length;
-  const overloadPercent = totalResponses > 0 ? ((overloadCount / totalResponses) * 100).toFixed(0) : 0;
-
-  const burnoutCount = responses.filter(r => r.burnoutRisk).length;
-  const burnoutPercent = totalResponses > 0 ? ((burnoutCount / totalResponses) * 100).toFixed(0) : 0;
-
-  const archetypeCounts = responses.reduce((acc: any, r) => {
-    acc[r.archetype] = (acc[r.archetype] || 0) + 1;
-    return acc;
-  }, {});
-
-  const archetypeAttrition = responses.reduce((acc: any, r) => {
-    if (!acc[r.archetype]) acc[r.archetype] = { total: 0, atRisk: 0 };
-    acc[r.archetype].total += 1;
-    if (r.q4 === "I have") acc[r.archetype].atRisk += 1;
-    return acc;
-  }, {});
-
-  const mismatchCount = responses.filter(r => {
-    const motivationHigh = ["Almost always", "Often"].includes(r.q1);
-    const outputLow = ["Less than 2 hours", "2–4 hours"].includes(r.q3);
-    return motivationHigh && outputLow;
-  }).length;
-  const mismatchPercent = totalResponses > 0 ? ((mismatchCount / totalResponses) * 100).toFixed(0) : 0;
-
-  const q1Counts = responses.reduce((acc: any, r) => {
-    acc[r.q1] = (acc[r.q1] || 0) + 1;
-    return acc;
-  }, {});
-
-  const attritionCount = responses.filter(r => r.q4 === "I have").length;
-  const attritionPercent = totalResponses > 0 ? ((attritionCount / totalResponses) * 100).toFixed(0) : 0;
-
-  const motivationCounts = responses.reduce((acc: any, r) => {
-    acc[r.q6] = (acc[r.q6] || 0) + 1;
-    return acc;
-  }, {});
-
-  const avgTracking = totalResponses > 0
-    ? (responses.reduce((acc, r) => acc + (r.q12 || 0), 0) / totalResponses).toFixed(1)
-    : 0;
-
-  const avgStability = totalResponses > 0
-    ? (responses.reduce((acc, r) => acc + (r.stabilityScore || 0), 0) / totalResponses).toFixed(0)
-    : 0;
-
-  const topFactorCounts = responses.reduce((acc: any, r) => {
-    if (r.q10 && r.q10[0]) {
-      acc[r.q10[0]] = (acc[r.q10[0]] || 0) + 1;
-    }
-    return acc;
-  }, {});
-
-  const bottomFactorCounts = responses.reduce((acc: any, r) => {
-    if (r.q10 && r.q10[r.q10.length - 1]) {
-      const bottom = r.q10[r.q10.length - 1];
-      acc[bottom] = (acc[bottom] || 0) + 1;
-    }
-    return acc;
-  }, {});
-
-  const mostCommonTopFactor = Object.keys(topFactorCounts).sort((a,b) => topFactorCounts[b] - topFactorCounts[a])[0] || "None";
-  const mostCommonBottomFactor = Object.keys(bottomFactorCounts).sort((a,b) => bottomFactorCounts[b] - bottomFactorCounts[a])[0] || "None";
-
-  const archetypeTopFactors = responses.reduce((acc: any, r) => {
-    if (!acc[r.archetype]) acc[r.archetype] = {};
-    if (r.q10 && r.q10[0]) {
-      acc[r.archetype][r.q10[0]] = (acc[r.archetype][r.q10[0]] || 0) + 1;
-    }
-    return acc;
-  }, {});
-
-  // Demographic Calculations
-  const demoResponses = responses.filter(r => r.demographics);
-  const totalDemo = demoResponses.length;
-  
-  const avgAge = totalDemo > 0 
-    ? (demoResponses.reduce((acc, r) => acc + (r.demographics.age || 0), 0) / totalDemo).toFixed(1)
-    : "N/A";
-    
-  const avgExp = totalDemo > 0
-    ? (demoResponses.reduce((acc, r) => acc + (r.demographics.experience || 0), 0) / totalDemo).toFixed(1)
-    : "N/A";
-
-  const genderCounts = demoResponses.reduce((acc: any, r) => {
-    const g = r.demographics.gender || "Unknown";
-    acc[g] = (acc[g] || 0) + 1;
-    return acc;
-  }, {});
+const RiskGauge = ({ value }: { value: number }) => {
+  const data = [
+    { name: 'Risk', value: value, fill: value > 60 ? '#ef4444' : value > 30 ? '#f97316' : '#ffffff' },
+    { name: 'Remaining', value: 100 - value, fill: '#ffffff05' },
+  ];
 
   return (
-    <motion.div 
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 1 }}
-      className="min-h-screen bg-black text-white p-8 font-sans tracking-tight-custom relative overflow-hidden"
-    >
-      {/* Background Glow */}
-      <div className="fixed inset-0 pointer-events-none">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-white/5 rounded-full blur-[120px]" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-white/5 rounded-full blur-[120px]" />
+    <div className="h-48 w-full relative flex items-center justify-center">
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart>
+          <Pie
+            data={data}
+            cx="50%"
+            cy="80%"
+            startAngle={180}
+            endAngle={0}
+            innerRadius={60}
+            outerRadius={80}
+            paddingAngle={0}
+            dataKey="value"
+            stroke="none"
+          />
+        </PieChart>
+      </ResponsiveContainer>
+      <div className="absolute bottom-[20%] text-center">
+        <div className={`text-4xl font-serif ${value > 60 ? 'text-red-500' : value > 30 ? 'text-orange-500' : 'text-white'}`}>{value}%</div>
+        <div className="text-[8px] uppercase tracking-widest text-white/40">Risk Level</div>
+      </div>
+    </div>
+  );
+};
+
+const OverviewPanel = ({ responses }: { responses: any[] }) => {
+  const total = responses.length;
+  const avgEngagement = total > 0 ? (responses.reduce((acc, r) => acc + (r.engagementIndex || 0), 0) / total).toFixed(1) : 0;
+  const avgRisk = total > 0 ? (responses.reduce((acc, r) => acc + (r.attritionRiskScore || 0), 0) / total).toFixed(1) : 0;
+  const avgTime = total > 0 ? (responses.reduce((acc, r) => acc + (r.completionSeconds || 0), 0) / total).toFixed(0) : 0;
+
+  // Critical Finding Logic
+  const burnoutRate = total > 0 ? Math.round((responses.filter(r => r.burnoutRisk).length / total) * 100) : 0;
+  const highRiskArchetype = Object.values(ARCHETYPES).map(a => {
+    const archRes = responses.filter(r => r.archetype === a.name);
+    const risk = archRes.length > 0 ? (archRes.filter(r => r.q4 === "I have").length / archRes.length) : 0;
+    return { name: a.name, risk };
+  }).sort((a, b) => b.risk - a.risk)[0];
+
+  return (
+    <div>
+      <PanelHeader title="Executive Summary" subtitle="Overview" />
+      
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-12">
+        <StatCard label="Total Responses" value={total} icon={<Users size={16} />} />
+        <StatCard label="Attrition Risk %" value={`${avgRisk}%`} icon={<ShieldAlert size={16} />} color="text-red-500" />
+        <StatCard label="Avg Engagement Index" value={avgEngagement} icon={<Activity size={16} />} color="text-blue-400" />
+        <StatCard label="Avg Completion Time" value={`${avgTime}s`} icon={<Clock size={16} />} />
       </div>
 
-      <div className="max-w-6xl mx-auto relative z-10">
-        <motion.div 
-          initial={{ y: 20, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-          className="flex justify-between items-start mb-16"
-        >
-          <div>
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
-              <span className="text-[10px] uppercase tracking-[0.3em] text-white">Advanced Workforce Intelligence</span>
-            </div>
-            <h1 className="text-5xl font-serif">HR Analytics Dashboard</h1>
-          </div>
-          <div className="flex flex-col items-end gap-4">
-            <div className="text-right text-[#444444] text-[10px] font-mono uppercase tracking-widest">
-              SYSTEM_STATUS: OPERATIONAL // {new Date().toLocaleTimeString()}
-            </div>
-            <button 
-              onClick={onManageEntries}
-              className="text-[10px] uppercase tracking-[0.2em] border border-white/10 px-4 py-2 hover:bg-white/5 transition-all"
-            >
-              Manage Entries →
-            </button>
-          </div>
-        </motion.div>
-
-        {/* Primary KPIs */}
-        <motion.div 
-          initial={{ y: 20, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.8, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-          className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-12"
-        >
-          <div className="bg-white/5 p-8 border border-border-subtle flex flex-col items-center justify-center">
-            <div className="text-5xl font-serif mb-2">{totalResponses}</div>
-            <div className="text-[#999999] uppercase tracking-[0.2em] text-[10px]">Total Sample</div>
-          </div>
-          <div className="bg-white/5 p-8 border border-border-subtle flex flex-col items-center justify-center">
-            <div className="text-5xl font-serif mb-2">{avgEngagement}</div>
-            <div className="text-[#999999] uppercase tracking-[0.2em] text-[10px]">Avg Engagement Index</div>
-          </div>
-          <div className="bg-white/5 p-8 border border-border-subtle flex flex-col items-center justify-center">
-            <div className="text-5xl font-serif mb-2 text-red-500">{overloadPercent}%</div>
-            <div className="text-[#999999] uppercase tracking-[0.2em] text-[10px]">Overload Index</div>
-          </div>
-          <div className="bg-white/5 p-8 border border-border-subtle flex flex-col items-center justify-center">
-            <div className="text-5xl font-serif mb-2 text-orange-500">{avgStability}%</div>
-            <div className="text-[#999999] uppercase tracking-[0.2em] text-[10px]">Archetype Stability</div>
-          </div>
-        </motion.div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-12">
-          {/* Archetype vs Attrition Matrix */}
-          <motion.div 
-            initial={{ x: -20, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            transition={{ duration: 0.8, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="bg-white/5 p-10 border border-border-subtle"
-          >
-            <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Archetype vs Attrition Matrix</h2>
-            <div className="space-y-6">
-              {Object.values(ARCHETYPES).map(a => {
-                const data = archetypeAttrition[a.name] || { total: 0, atRisk: 0 };
-                const percent = data.total > 0 ? (data.atRisk / data.total) * 100 : 0;
-                return (
-                  <div key={a.name} className="space-y-2">
-                    <div className="flex justify-between text-[10px] uppercase tracking-widest">
-                      <span>{a.name}</span>
-                      <span className={percent > 50 ? "text-red-500" : "text-[#999999]"}>{percent.toFixed(0)}% Attrition Intent</span>
-                    </div>
-                    <div className="h-2 bg-white/5 border border-border-subtle overflow-hidden">
-                      <motion.div 
-                        initial={{ width: 0 }}
-                        animate={{ width: `${percent}%` }}
-                        transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1] }}
-                        className={`h-full ${percent > 50 ? "bg-red-500" : "bg-white"}`}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </motion.div>
-
-          {/* Blocked Talent Detector */}
-          <motion.div 
-            initial={{ x: 20, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            transition={{ duration: 0.8, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="bg-white/5 p-10 border border-border-subtle flex flex-col items-center justify-center text-center"
-          >
-            <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Blocked Talent Detector</h2>
-            <div className="text-9xl font-serif mb-6">{mismatchPercent}%</div>
-            <p className="text-[#999999] max-w-[350px] uppercase tracking-[0.2em] text-xs leading-relaxed font-sans">
-              High Motivation + Low Output Hours<br/>
-              <span className="text-white font-bold mt-2 block">Potential workforce underutilization</span>
-            </p>
-          </motion.div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-16">
-          {/* Driver Sensitivity Heatmap */}
-          <div className="bg-white/5 p-10 border border-border-subtle col-span-2">
-            <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Driver Sensitivity Heatmap</h2>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {Object.values(ARCHETYPES).map(a => {
-                const topFactorsForThisArchetype = archetypeTopFactors[a.name] || {};
-                const topFactor = Object.keys(topFactorsForThisArchetype).sort((x,y) => topFactorsForThisArchetype[y] - topFactorsForThisArchetype[x])[0] || "N/A";
-                return (
-                  <div key={a.name} className="p-4 border border-border-subtle bg-white/[0.02] flex flex-col justify-between min-h-[120px]">
-                    <div className="text-[9px] uppercase tracking-widest text-[#666666] mb-4">{a.name}</div>
-                    <div className="text-xs font-bold uppercase tracking-tight-custom text-white">{topFactor}</div>
-                  </div>
-                );
-              })}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-2 space-y-8">
+          <div className="bg-white/5 border border-white/10 p-8">
+            <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Cohort Snapshot</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
+              <SplitBar label="Motivation Driver" leftLabel="Intrinsic" rightLabel="Extrinsic" 
+                leftValue={responses.filter(r => ["Meaning - doing work that actually matters", "Learning and getting better at something"].includes(r.q6)).length} 
+                total={total} 
+              />
+              <SplitBar label="Retention Status" leftLabel="Stable" rightLabel="At Risk" 
+                leftValue={responses.filter(r => r.q4 === "I haven't").length} 
+                total={total} 
+              />
+              <SplitBar label="Work Mode" leftLabel="Remote/Hybrid" rightLabel="On-site" 
+                leftValue={responses.filter(r => r.workMode !== "Fully on-site").length} 
+                total={total} 
+              />
+              <SplitBar label="Manager Trust" leftLabel="High" rightLabel="Low/Neutral" 
+                leftValue={responses.filter(r => r.managerQuality >= 4).length} 
+                total={total} 
+              />
             </div>
           </div>
 
-          {/* Tracking Acceptance Segmentation */}
-          <div className="bg-white/5 p-10 border border-border-subtle">
-            <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Tracking Comfort Segmentation</h2>
-            <div className="space-y-6">
-              {/* By Motivation */}
-              <div className="grid grid-cols-2 gap-4 border-b border-white/5 pb-6">
-                {["Intrinsic", "Extrinsic"].map(type => {
-                  const filtered = responses.filter(r => {
-                    const isIntrinsic = ["Meaning - doing work that actually matters", "Learning and getting better at something"].includes(r.q6);
-                    return type === "Intrinsic" ? isIntrinsic : !isIntrinsic;
-                  });
-                  const avg = filtered.length > 0 
-                    ? (filtered.reduce((acc, r) => acc + (r.q12 || 0), 0) / filtered.length).toFixed(1)
-                    : 0;
-                  return (
-                    <div key={type} className="flex flex-col items-center">
-                      <div className="text-2xl font-serif mb-1">{avg}</div>
-                      <div className="text-[8px] uppercase tracking-widest text-[#666666]">{type}</div>
-                    </div>
-                  );
-                })}
-              </div>
-              {/* By Risk */}
-              <div className="grid grid-cols-2 gap-4 pt-2">
-                {["At Risk", "Stable"].map(type => {
-                  const filtered = responses.filter(r => {
-                    const isAtRisk = r.q4 === "I have";
-                    return type === "At Risk" ? isAtRisk : !isAtRisk;
-                  });
-                  const avg = filtered.length > 0 
-                    ? (filtered.reduce((acc, r) => acc + (r.q12 || 0), 0) / filtered.length).toFixed(1)
-                    : 0;
-                  return (
-                    <div key={type} className="flex flex-col items-center">
-                      <div className="text-2xl font-serif mb-1">{avg}</div>
-                      <div className="text-[8px] uppercase tracking-widest text-[#666666]">{type}</div>
-                    </div>
-                  );
-                })}
-              </div>
+          <div className="bg-white/5 border border-white/10 p-8">
+            <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Archetype Distribution</h3>
+            <div className="h-[200px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={Object.values(ARCHETYPES).map(a => {
+                  const count = responses.filter(r => r.archetype === a.name).length;
+                  const percent = total > 0 ? Math.round((count / total) * 100) : 0;
+                  return { name: a.name, value: percent };
+                })}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" vertical={false} />
+                  <XAxis 
+                    dataKey="name" 
+                    axisLine={false} 
+                    tickLine={false} 
+                    tick={{ fill: '#ffffff40', fontSize: 6, angle: -45, textAnchor: 'end' }}
+                    interval={0}
+                  />
+                  <YAxis hide domain={[0, 100]} />
+                  <Tooltip content={<CustomTooltip />} cursor={{ fill: '#ffffff05' }} />
+                  <Bar dataKey="value" fill="#ffffff" radius={[2, 2, 0, 0]} barSize={15} unit="%" />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
           </div>
         </div>
 
-        {/* Demographic Statistics Section */}
-        <div className="bg-white/5 p-10 border border-border-subtle mb-16">
-          <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Demographic Insights</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
-            <div className="text-center">
-              <div className="text-5xl font-serif mb-2">{avgAge}</div>
-              <div className="text-[10px] uppercase tracking-[0.2em] text-[#999999]">Average Age</div>
+        <div className="bg-white/5 border border-white/10 p-8 flex flex-col">
+          <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Most Critical Finding</h3>
+          <div className="flex-grow flex flex-col items-center justify-center text-center">
+            {burnoutRate > 20 ? (
+              <>
+                <AlertCircle size={48} className="text-red-500 mb-6 animate-pulse" />
+                <div className="text-2xl font-serif mb-4">Silent Burnout Alert</div>
+                <p className="text-xs text-white/60 leading-relaxed uppercase tracking-widest">
+                  {burnoutRate}% of high performers show signs of workload misalignment. This is a leading indicator for attrition in the next 90 days.
+                </p>
+              </>
+            ) : highRiskArchetype && highRiskArchetype.risk > 0.4 ? (
+              <>
+                <ShieldAlert size={48} className="text-orange-500 mb-6" />
+                <div className="text-2xl font-serif mb-4">Archetype Risk</div>
+                <p className="text-xs text-white/60 leading-relaxed uppercase tracking-widest">
+                  {highRiskArchetype.name} cohort shows {Math.round(highRiskArchetype.risk * 100)}% attrition intent. Targeted retention strategies required.
+                </p>
+              </>
+            ) : (
+              <>
+                <CheckCircle2 size={48} className="text-green-500 mb-6 opacity-50" />
+                <div className="text-2xl font-serif mb-4">System Stable</div>
+                <p className="text-xs text-white/60 leading-relaxed uppercase tracking-widest">
+                  No immediate critical risks detected. Engagement levels are within normal variance.
+                </p>
+              </>
+            )}
+          </div>
+          <div className="mt-8 pt-8 border-t border-white/5">
+            <div className="text-[8px] uppercase tracking-widest text-white/20 mb-2">Recommendation</div>
+            <div className="text-[10px] text-white/60 italic leading-relaxed">
+              {burnoutRate > 20 ? "Review workload distribution for 'Purposeful Drivers'." : "Monitor 'The Disengaged Passenger' sentiment."}
             </div>
-            <div className="text-center">
-              <div className="text-5xl font-serif mb-2">{avgExp}</div>
-              <div className="text-[10px] uppercase tracking-[0.2em] text-[#999999]">Avg Experience (Years)</div>
-            </div>
-            <div className="space-y-4">
-              <div className="text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-4 text-center">Gender Distribution</div>
-              {Object.entries(genderCounts).map(([gender, count]: [string, any]) => {
-                const percent = totalDemo > 0 ? ((count / totalDemo) * 100).toFixed(0) : 0;
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const ArchetypePanel = ({ responses }: { responses: any[] }) => {
+  const total = responses.length;
+  
+  const workContextData = Object.values(ARCHETYPES).map(a => {
+    const archRes = responses.filter(r => r.archetype === a.name);
+    const focusedCount = archRes.filter(r => r.workContext === "Deep focused work").length;
+    const percent = archRes.length > 0 ? Math.round((focusedCount / archRes.length) * 100) : 0;
+    return { name: a.name, value: percent };
+  });
+
+  const confidenceBuckets = [
+    { name: '25%', value: responses.filter(r => (r.confidenceScore || 0) <= 25).length },
+    { name: '50%', value: responses.filter(r => (r.confidenceScore || 0) > 25 && (r.confidenceScore || 0) <= 50).length },
+    { name: '75%', value: responses.filter(r => (r.confidenceScore || 0) > 50 && (r.confidenceScore || 0) <= 75).length },
+    { name: '100%', value: responses.filter(r => (r.confidenceScore || 0) > 75).length },
+  ];
+
+  const managerData = responses.filter(r => r.managerQuality);
+  const managerRatings = ["Largely absent or ineffective", "Inconsistent or unpredictable", "Hands-off but fair", "Highly supportive and present"];
+  
+  // Simple correlation calculation: manager rating (1-4) vs attrition risk (0/1)
+  const calculateCorrelation = () => {
+    if (managerData.length < 2) return 0;
+    const x = managerData.map(r => managerRatings.indexOf(r.managerQuality) + 1);
+    const y = managerData.map(r => r.q4 === "I have" ? 1 : 0);
+    const n = x.length;
+    const sumX = x.reduce((a, b) => a + b, 0);
+    const sumY = y.reduce((a, b) => a + b, 0);
+    const sumXY = x.reduce((a, b, i) => a + b * y[i], 0);
+    const sumX2 = x.reduce((a, b) => a + b * b, 0);
+    const sumY2 = y.reduce((a, b) => a + b * b, 0);
+    const num = n * sumXY - sumX * sumY;
+    const den = Math.sqrt((n * sumX2 - sumX * sumX) * (n * sumY2 - sumY * sumY));
+    return den === 0 ? 0 : (num / den).toFixed(2);
+  };
+
+  const correlation = calculateCorrelation();
+
+  return (
+    <div className="space-y-12">
+      <PanelHeader title="Archetype Analysis" subtitle="Deep Dive" />
+      
+      <div className="bg-white/5 border border-white/10 p-8">
+        <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Archetype × Attrition Matrix</h3>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left">
+            <thead>
+              <tr className="text-[9px] uppercase tracking-widest text-white/20 border-b border-white/10">
+                <th className="pb-4">Archetype</th>
+                <th className="pb-4">Sample Size</th>
+                <th className="pb-4">Attrition Intent</th>
+                <th className="pb-4">Risk Level</th>
+              </tr>
+            </thead>
+            <tbody className="text-xs">
+              {Object.values(ARCHETYPES).map(a => {
+                const archResponses = responses.filter(r => r.archetype === a.name);
+                const atRisk = archResponses.filter(r => r.q4 === "I have").length;
+                const riskPercent = archResponses.length > 0 ? Math.round((atRisk / archResponses.length) * 100) : 0;
                 return (
-                  <div key={gender} className="flex items-center justify-between text-[10px] uppercase tracking-widest">
-                    <span>{gender}</span>
-                    <div className="flex items-center gap-4 flex-grow ml-4">
-                      <div className="h-[1px] bg-white/10 flex-grow">
-                        <div className="h-full bg-white" style={{ width: `${percent}%` }} />
+                  <tr key={a.name} className="border-b border-white/5 hover:bg-white/[0.02] transition-all">
+                    <td className="py-4 font-bold uppercase tracking-tight-custom">{a.name}</td>
+                    <td className="py-4 font-mono text-white/40">{archResponses.length}</td>
+                    <td className="py-4">
+                      <div className="flex items-center gap-3">
+                        <div className="h-1 w-24 bg-white/5 rounded-full overflow-hidden">
+                          <div className="h-full bg-white" style={{ width: `${riskPercent}%` }} />
+                        </div>
+                        <span className="font-mono">{riskPercent}%</span>
                       </div>
-                      <span className="w-8 text-right">{percent}%</span>
+                    </td>
+                    <td className="py-4">
+                      <span className={`px-2 py-0.5 rounded-full text-[8px] uppercase tracking-widest font-bold ${
+                        riskPercent > 60 ? 'bg-red-500/20 text-red-500' : 
+                        riskPercent > 30 ? 'bg-orange-500/20 text-orange-500' : 
+                        'bg-green-500/20 text-green-500'
+                      }`}>
+                        {riskPercent > 60 ? 'Critical' : riskPercent > 30 ? 'Elevated' : 'Low'}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="bg-white/5 border border-white/10 p-8">
+        <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Archetype × Work Context (% Deep Work)</h3>
+        <div className="h-[300px] w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={workContextData} layout="vertical" margin={{ left: 40, right: 40 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" horizontal={false} />
+              <XAxis type="number" hide domain={[0, 100]} />
+              <YAxis 
+                dataKey="name" 
+                type="category" 
+                axisLine={false} 
+                tickLine={false} 
+                tick={{ fill: '#ffffff40', fontSize: 8, textAnchor: 'end' }}
+                width={100}
+              />
+              <Tooltip content={<CustomTooltip />} cursor={{ fill: '#ffffff05' }} />
+              <Bar dataKey="value" fill="#ffffff" radius={[0, 2, 2, 0]} barSize={12} unit="%" />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+    </div>
+  );
+};
+ const RiskPanel = ({ responses }: { responses: any[] }) => {
+  const total = responses.length;
+  if (total === 0) return <div className="p-20 text-center text-white/20 uppercase tracking-widest">No data available</div>;
+
+  const atRiskResponses = responses.filter(r => r.q4 === "I have");
+  const riskPercent = Math.round((atRiskResponses.length / total) * 100);
+
+  // Q5 breakdown for at-risk
+  const q5Counts = atRiskResponses.reduce((acc: any, r) => {
+    if (r.q5) acc[r.q5] = (acc[r.q5] || 0) + 1;
+    return acc;
+  }, {});
+  const q5Data = Object.entries(q5Counts)
+    .map(([name, count]: any) => ({ name, value: Math.round((count / atRiskResponses.length) * 100) }))
+    .sort((a, b) => b.value - a.value);
+  const topQ5 = q5Data[0]?.name || "N/A";
+
+  // Matrix Data
+  const matrix = {
+    urgentFix: responses.filter(r => r.attritionRiskScore >= 4 && r.engagementIndex >= 5),
+    exitRisk: responses.filter(r => r.attritionRiskScore >= 4 && r.engagementIndex < 5),
+    retain: responses.filter(r => r.attritionRiskScore < 4 && r.engagementIndex >= 5),
+    monitor: responses.filter(r => r.attritionRiskScore < 4 && r.engagementIndex < 5),
+  };
+
+  const getTopArchetypes = (res: any[]) => {
+    const counts = res.reduce((acc: any, r) => {
+      acc[r.archetype] = (acc[r.archetype] || 0) + 1;
+      return acc;
+    }, {});
+    return Object.entries(counts).sort(([, a]: any, [, b]: any) => b - a).slice(0, 2).map(([n]) => n).join(", ");
+  };
+
+  const confidenceBuckets = [
+    { name: '25%', value: responses.filter(r => (r.confidenceScore || 0) <= 25).length },
+    { name: '50%', value: responses.filter(r => (r.confidenceScore || 0) > 25 && (r.confidenceScore || 0) <= 50).length },
+    { name: '75%', value: responses.filter(r => (r.confidenceScore || 0) > 50 && (r.confidenceScore || 0) <= 75).length },
+    { name: '100%', value: responses.filter(r => (r.confidenceScore || 0) > 75).length },
+  ];
+
+  const managerData = responses.filter(r => r.managerQuality);
+  const managerRatings = ["Largely absent or ineffective", "Inconsistent or unpredictable", "Hands-off but fair", "Highly supportive and present"];
+  
+  const calculateCorrelation = () => {
+    if (managerData.length < 2) return 0;
+    const x = managerData.map(r => managerRatings.indexOf(r.managerQuality) + 1);
+    const y = managerData.map(r => r.q4 === "I have" ? 1 : 0);
+    const n = x.length;
+    const sumX = x.reduce((a, b) => a + b, 0);
+    const sumY = y.reduce((a, b) => a + b, 0);
+    const sumXY = x.reduce((a, b, i) => a + b * y[i], 0);
+    const sumX2 = x.reduce((a, b) => a + b * b, 0);
+    const sumY2 = y.reduce((a, b) => a + b * b, 0);
+    const num = n * sumXY - sumX * sumY;
+    const den = Math.sqrt((n * sumX2 - sumX * sumX) * (n * sumY2 - sumY * sumY));
+    return den === 0 ? 0 : (num / den).toFixed(2);
+  };
+
+  const correlation = calculateCorrelation();
+
+  // Silent Burnout
+  const burnoutSignals = responses.filter(r => 
+    r.engagementIndex >= 5 && 
+    r.q11["I had enough time to do good work"] === "Rarely" &&
+    r.q10[0] === "Workload level"
+  );
+  const burnoutPercent = Math.round((burnoutSignals.length / total) * 100);
+  const burnoutArchetypes = getTopArchetypes(burnoutSignals);
+
+  // Early Warning Signals
+  const overloadIndexRate = Math.round((responses.filter(r => r.overloadIndex >= 2).length / total) * 100);
+  const blockedTalentRate = Math.round((responses.filter(r => r.engagementIndex >= 6 && ["Less than 2 hours", "2–4 hours"].includes(r.q3)).length / total) * 100);
+  const misalignmentRate = Math.round((responses.filter(r => {
+    const topDriver = r.q10[0];
+    const driverMap: any = {
+      "Workload level": "I had enough time to do good work",
+      "Quality of leadership": "I felt supported by my manager",
+      "My physical environment": "My physical environment helped me focus",
+      "How much autonomy I have": "I felt I had enough autonomy",
+      "Having the right tools": "I had the right tools to do my job"
+    };
+    const q11Key = driverMap[topDriver];
+    return q11Key && (r.q11[q11Key] === "Rarely" || r.q11[q11Key] === "Never");
+  }).length / total) * 100);
+
+  // Timeline Simulation
+  const orgSize = 200;
+  const conversionRate = 0.4;
+  const estimatedDepartures = Math.round((riskPercent / 100) * orgSize * conversionRate);
+  const replacementCost = estimatedDepartures * 50000;
+  const productivityLoss = Math.round((blockedTalentRate / 100) * orgSize * 15000);
+
+  return (
+    <div className="space-y-12">
+      <PanelHeader title="Risk Intelligence" subtitle="Predictive Analysis" />
+      
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-1 bg-white/5 border border-white/10 p-10 flex flex-col items-center justify-center text-center">
+          <div className="text-8xl font-serif mb-4 text-red-500">{riskPercent}%</div>
+          <div className="text-[10px] uppercase tracking-[0.3em] text-white/40 font-bold mb-2">At Risk</div>
+          <p className="text-[10px] text-white/20 uppercase tracking-widest">Considered quitting in the past 12 months</p>
+        </div>
+        
+        <div className="lg:col-span-2 bg-white/5 border border-white/10 p-8">
+          <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Root Cause Analysis (Q5)</h3>
+          <div className="h-[200px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={q5Data} layout="vertical" margin={{ left: 100, right: 40 }}>
+                <XAxis type="number" hide domain={[0, 100]} />
+                <YAxis 
+                  dataKey="name" 
+                  type="category" 
+                  axisLine={false} 
+                  tickLine={false} 
+                  tick={{ fill: '#ffffff40', fontSize: 8 }}
+                  width={100}
+                />
+                <Tooltip content={<CustomTooltip />} cursor={{ fill: '#ffffff05' }} />
+                <Bar dataKey="value" fill="#ef4444" radius={[0, 2, 2, 0]} barSize={12} unit="%" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="mt-6 pt-6 border-t border-white/5">
+            <div className="text-[10px] text-white/60 italic">
+              Insight: The leading driver of attrition intent in this cohort is: <span className="text-white font-bold">{topQ5}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white/5 border border-white/10 p-8">
+        <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Risk × Engagement Matrix</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-1 bg-white/10 border border-white/10">
+          {/* High Eng / Low Risk */}
+          <div className="bg-black/40 p-8">
+            <div className="flex justify-between items-start mb-4">
+              <span className="text-[10px] uppercase tracking-widest text-green-500 font-bold">Retain</span>
+              <span className="text-2xl font-serif">{Math.round((matrix.retain.length / total) * 100)}%</span>
+            </div>
+            <div className="text-[8px] uppercase tracking-widest text-white/20 mb-2">High Engagement / Low Risk</div>
+            <div className="text-[10px] text-white/60 mb-4 h-8 overflow-hidden">{getTopArchetypes(matrix.retain)}</div>
+            <div className="text-[9px] text-white/40 italic border-t border-white/5 pt-3">Action: Protect autonomy and provide growth paths.</div>
+          </div>
+          {/* High Eng / High Risk */}
+          <div className="bg-black/40 p-8 border-l border-white/10">
+            <div className="flex justify-between items-start mb-4">
+              <span className="text-[10px] uppercase tracking-widest text-orange-500 font-bold">Urgent Fix</span>
+              <span className="text-2xl font-serif text-orange-500">{Math.round((matrix.urgentFix.length / total) * 100)}%</span>
+            </div>
+            <div className="text-[8px] uppercase tracking-widest text-white/20 mb-2">High Engagement / High Risk</div>
+            <div className="text-[10px] text-white/60 mb-4 h-8 overflow-hidden">{getTopArchetypes(matrix.urgentFix)}</div>
+            <div className="text-[9px] text-white/40 italic border-t border-white/5 pt-3">Action: Address workload and burnout immediately.</div>
+          </div>
+          {/* Low Eng / Low Risk */}
+          <div className="bg-black/40 p-8 border-t border-white/10">
+            <div className="flex justify-between items-start mb-4">
+              <span className="text-[10px] uppercase tracking-widest text-white/40 font-bold">Monitor</span>
+              <span className="text-2xl font-serif text-white/40">{Math.round((matrix.monitor.length / total) * 100)}%</span>
+            </div>
+            <div className="text-[8px] uppercase tracking-widest text-white/20 mb-2">Low Engagement / Low Risk</div>
+            <div className="text-[10px] text-white/60 mb-4 h-8 overflow-hidden">{getTopArchetypes(matrix.monitor)}</div>
+            <div className="text-[9px] text-white/40 italic border-t border-white/5 pt-3">Action: Re-evaluate role alignment and motivation.</div>
+          </div>
+          {/* Low Eng / High Risk */}
+          <div className="bg-black/40 p-8 border-t border-l border-white/10">
+            <div className="flex justify-between items-start mb-4">
+              <span className="text-[10px] uppercase tracking-widest text-red-500 font-bold">Exit Risk</span>
+              <span className="text-2xl font-serif text-red-500">{Math.round((matrix.exitRisk.length / total) * 100)}%</span>
+            </div>
+            <div className="text-[8px] uppercase tracking-widest text-white/20 mb-2">Low Engagement / High Risk</div>
+            <div className="text-[10px] text-white/60 mb-4 h-8 overflow-hidden">{getTopArchetypes(matrix.exitRisk)}</div>
+            <div className="text-[9px] text-white/40 italic border-t border-white/5 pt-3">Action: Offboarding or radical role transformation.</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="bg-white/5 border border-white/10 p-8">
+          <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Archetype Confidence Distribution</h3>
+          <div className="h-[300px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={confidenceBuckets} margin={{ top: 20, bottom: 40 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" vertical={false} />
+                <XAxis 
+                  dataKey="name" 
+                  axisLine={false} 
+                  tickLine={false} 
+                  tick={{ fill: '#ffffff40', fontSize: 10 }}
+                />
+                <YAxis hide />
+                <Tooltip content={<CustomTooltip />} cursor={{ fill: '#ffffff05' }} />
+                <Bar dataKey="value" fill="#ffffff" radius={[2, 2, 0, 0]} barSize={40} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <p className="text-[8px] uppercase tracking-widest text-white/20 mt-4 text-center">
+            Low confidence scores indicate internal answer inconsistency.
+          </p>
+        </div>
+
+        {managerData.length > 0 && (
+          <div className="bg-white/5 border border-white/10 p-8">
+            <div className="flex justify-between items-start mb-8">
+              <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 font-bold">Archetype × Manager Quality</h3>
+              <div className="bg-white/5 px-4 py-2 border border-white/10">
+                <div className="text-[8px] uppercase tracking-widest text-white/40 mb-1">Correlation</div>
+                <div className="text-xl font-serif text-white">{correlation}</div>
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {managerRatings.map(rating => {
+                const ratingRes = responses.filter(r => r.managerQuality === rating);
+                const archetypeCounts = ratingRes.reduce((acc: any, r) => {
+                  acc[r.archetype] = (acc[r.archetype] || 0) + 1;
+                  return acc;
+                }, {});
+                const topArchetypes = Object.entries(archetypeCounts)
+                  .sort(([, a]: any, [, b]: any) => b - a)
+                  .slice(0, 2);
+
+                return (
+                  <div key={rating} className={`p-4 border ${rating === "Largely absent or ineffective" ? "border-red-500/30 bg-red-500/5" : "border-white/10 bg-white/[0.02]"}`}>
+                    <div className="text-[8px] uppercase tracking-widest text-white/40 mb-3 h-6 overflow-hidden leading-tight">{rating}</div>
+                    <div className="space-y-2">
+                      {topArchetypes.length > 0 ? topArchetypes.map(([name, count]: any) => (
+                        <div key={name} className="flex justify-between items-center">
+                          <span className="text-[9px] font-bold uppercase tracking-tight truncate mr-2">{name}</span>
+                          <span className="text-[9px] font-mono text-white/40">{count}</span>
+                        </div>
+                      )) : <div className="text-[9px] text-white/20 italic">No data</div>}
                     </div>
                   </div>
                 );
               })}
             </div>
           </div>
-        </div>
+        )}
+      </div>
 
-        {/* Performance Constraint Map */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-16">
-          <div className="bg-white/5 p-10 border border-border-subtle">
-            <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Performance Constraint Map</h2>
-            <div className="grid grid-cols-2 gap-12">
-              <div className="text-center">
-                <div className="text-[10px] uppercase tracking-[0.2em] text-red-500 mb-4">Primary Constraint</div>
-                <div className="text-2xl font-serif mb-2">{mostCommonTopFactor}</div>
-                <div className="text-[9px] text-[#666666] uppercase tracking-widest">Highest performance sensitivity</div>
-              </div>
-              <div className="text-center">
-                <div className="text-[10px] uppercase tracking-[0.2em] text-green-500 mb-4">Lowest Sensitivity</div>
-                <div className="text-2xl font-serif mb-2">{mostCommonBottomFactor}</div>
-                <div className="text-[9px] text-[#666666] uppercase tracking-widest">Potential over-investment area</div>
-              </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="bg-white/5 border border-white/10 p-8">
+          <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-2 font-bold">Silent Burnout Detector</h3>
+          <p className="text-[8px] uppercase tracking-widest text-white/20 mb-8">High engagement + insufficient time + workload as primary driver</p>
+          <div className="flex items-center gap-8">
+            <div className="text-6xl font-serif text-orange-500">{burnoutPercent}%</div>
+            <div className="flex-grow">
+              <div className="text-[8px] uppercase tracking-widest text-white/40 mb-2">Predominant Archetypes</div>
+              <div className="text-xs text-white/80 font-bold uppercase tracking-tight">{burnoutArchetypes || "None detected"}</div>
             </div>
           </div>
+        </div>
 
-          {/* Silent Burnout Detector */}
-          <div className="bg-white/5 p-10 border border-border-subtle flex flex-col items-center justify-center text-center">
-            <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Silent Burnout Risk</h2>
-            <div className="text-9xl font-serif mb-6 text-orange-500">{burnoutPercent}%</div>
-            <p className="text-[#999999] max-w-[350px] uppercase tracking-[0.2em] text-xs leading-relaxed font-sans">
-              High Engagement + Low Time Sufficiency + Workload Driver<br/>
-              <span className="text-white font-bold mt-2 block">High performers at immediate risk</span>
-            </p>
+        <div className="bg-white/5 border border-white/10 p-8">
+          <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Early Warning Signals</h3>
+          <div className="grid grid-cols-3 gap-4">
+            <div className="text-center">
+              <div className="text-2xl font-serif mb-1">{overloadIndexRate}%</div>
+              <div className="text-[7px] uppercase tracking-widest text-white/40">Overload Index</div>
+            </div>
+            <div className="text-center border-x border-white/5">
+              <div className="text-2xl font-serif mb-1">{blockedTalentRate}%</div>
+              <div className="text-[7px] uppercase tracking-widest text-white/40">Blocked Talent</div>
+            </div>
+            <div className="text-center">
+              <div className="text-2xl font-serif mb-1">{misalignmentRate}%</div>
+              <div className="text-[7px] uppercase tracking-widest text-white/40">Misalignment</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white/5 border border-white/10 p-10">
+        <div className="flex justify-between items-start mb-10">
+          <div>
+            <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 font-bold mb-2">Risk Timeline Simulation</h3>
+            <p className="text-[8px] uppercase tracking-widest text-white/20">Modeled Projection — Illustrative (200-person org / 6 months)</p>
+          </div>
+          <div className="bg-red-500/10 border border-red-500/20 px-4 py-2 text-red-500 text-[8px] uppercase tracking-widest font-bold">
+            High Impact Zone
+          </div>
+        </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
+          <div className="space-y-2">
+            <div className="text-4xl font-serif">{estimatedDepartures}</div>
+            <div className="text-[9px] uppercase tracking-widest text-white/40">Estimated Departures</div>
+            <p className="text-[8px] text-white/20 leading-relaxed">Based on {riskPercent}% signals with 40% conversion rate.</p>
+          </div>
+          <div className="space-y-2 border-l border-white/5 pl-12">
+            <div className="text-4xl font-serif">${(replacementCost / 1000000).toFixed(1)}M</div>
+            <div className="text-[9px] uppercase tracking-widest text-white/40">Replacement Cost</div>
+            <p className="text-[8px] text-white/20 leading-relaxed">Calculated at $50,000 average cost per hire.</p>
+          </div>
+          <div className="space-y-2 border-l border-white/5 pl-12">
+            <div className="text-4xl font-serif">${(productivityLoss / 1000).toFixed(0)}K</div>
+            <div className="text-[9px] uppercase tracking-widest text-white/40">Productivity Loss</div>
+            <p className="text-[8px] text-white/20 leading-relaxed">From {blockedTalentRate}% blocked talent ($15k/person).</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const RiskIndicator = ({ label, value }: { label: string, value: number }) => (
+  <div className="space-y-2">
+    <div className="flex justify-between text-[10px] uppercase tracking-widest">
+      <span className="text-white/60">{label}</span>
+      <span className={value > 40 ? "text-red-500" : "text-white"}>{value}%</span>
+    </div>
+    <div className="h-1 w-full bg-white/5 rounded-full overflow-hidden">
+      <motion.div 
+        initial={{ width: 0 }}
+        animate={{ width: `${value}%` }}
+        transition={{ duration: 1.5 }}
+        className={`h-full ${value > 40 ? "bg-red-500" : "bg-white"}`}
+      />
+    </div>
+  </div>
+);
+
+const PerformancePanel = ({ responses }: { responses: any[] }) => {
+  const total = responses.length;
+  if (total === 0) return <div className="p-20 text-center text-white/20 uppercase tracking-widest">No data available</div>;
+
+  // Q10 Weighted Ranking
+  const factorPoints = responses.reduce((acc: any, r) => {
+    if (r.q10) {
+      r.q10.forEach((f: string, i: number) => {
+        const points = 5 - i;
+        acc[f] = (acc[f] || 0) + points;
+      });
+    }
+    return acc;
+  }, {});
+
+  const sortedFactors = Object.entries(factorPoints)
+    .sort(([, a]: any, [, b]: any) => b - a)
+    .map(([name, score]: any) => ({ name, value: score }));
+  
+  const topFactor = sortedFactors[0];
+  const secondFactor = sortedFactors[1];
+  const delta = topFactor && secondFactor ? topFactor.value - secondFactor.value : 0;
+
+  // Q9 Performance Condition Split
+  const q9Options = ["Under pressure", "With structure", "When I'm curious", "When I'm rested"];
+  const q9Data = q9Options.map(opt => {
+    const res = responses.filter(r => r.q9 === opt);
+    const archetypeCounts = res.reduce((acc: any, r) => {
+      acc[r.archetype] = (acc[r.archetype] || 0) + 1;
+      return acc;
+    }, {});
+    const topArch = Object.entries(archetypeCounts).sort(([, a]: any, [, b]: any) => b - a)[0]?.[0] || "None";
+    return { 
+      option: opt, 
+      percent: Math.round((res.length / total) * 100),
+      topArch
+    };
+  });
+  const mostCommonQ9 = [...q9Data].sort((a, b) => b.percent - a.percent)[0].option;
+
+  // Output vs Effort Analysis
+  const hourBrackets = ["Less than 2 hours", "2–4 hours", "4–6 hours", "6–8 hours", "More than 8 hours"];
+  const outputEffortData = hourBrackets.map(bracket => {
+    const bracketRes = responses.filter(r => r.q3 === bracket);
+    const matchedCount = bracketRes.filter(r => r.q11["My output matched my effort"] === "Often" || r.q11["My output matched my effort"] === "Almost always").length;
+    return {
+      bracket,
+      percent: bracketRes.length > 0 ? Math.round((matchedCount / bracketRes.length) * 100) : 0
+    };
+  });
+
+  // Time Sufficiency Index
+  const lackTimeRes = responses.filter(r => r.q11["I had enough time to do good work"] === "Rarely" || r.q11["I had enough time to do good work"] === "Never");
+  const workloadCite = lackTimeRes.length > 0 ? Math.round((lackTimeRes.filter(r => r.q2 === "Managing workload and time").length / lackTimeRes.length) * 100) : 0;
+  const pressureCite = lackTimeRes.length > 0 ? Math.round((lackTimeRes.filter(r => r.q2 === "Pressure and stress").length / lackTimeRes.length) * 100) : 0;
+
+  return (
+    <div className="space-y-12">
+      <PanelHeader title="Performance Drivers" subtitle="Optimization" />
+      
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-2 bg-white/5 border border-white/10 p-8">
+          <div className="flex justify-between items-start mb-8">
+            <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 font-bold">Primary Constraint Ranking</h3>
+            <div className="text-[8px] uppercase tracking-widest text-white/20">
+              <span className="text-white font-bold">{delta}</span> points ahead of second place
+            </div>
+          </div>
+          <div className="h-[300px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={sortedFactors} layout="vertical" margin={{ left: 100, right: 40 }}>
+                <XAxis type="number" hide />
+                <YAxis 
+                  dataKey="name" 
+                  type="category" 
+                  axisLine={false} 
+                  tickLine={false} 
+                  tick={{ fill: '#ffffff40', fontSize: 8 }}
+                  width={100}
+                />
+                <Tooltip content={<CustomTooltip />} cursor={{ fill: '#ffffff05' }} />
+                <Bar dataKey="value" fill="#ffffff" radius={[0, 2, 2, 0]} barSize={12} unit=" pts" />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
         </div>
 
-        {/* Original Distribution for context */}
-        <div className="bg-white/5 p-10 border border-border-subtle mb-16">
-          <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Global Archetype Distribution</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-6">
-            {Object.values(ARCHETYPES).map(a => {
-              const count = archetypeCounts[a.name] || 0;
-              const percent = totalResponses > 0 ? (count / totalResponses) * 100 : 0;
+        <div className="lg:col-span-1 bg-white/5 border border-white/10 p-8 flex flex-col">
+          <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Time Sufficiency Index</h3>
+          <div className="flex-grow flex flex-col justify-center space-y-8">
+            <div className="space-y-2">
+              <div className="flex justify-between text-[10px] uppercase tracking-widest mb-1">
+                <span className="text-white/60">Workload Citation</span>
+                <span className="text-white">{workloadCite}%</span>
+              </div>
+              <div className="h-1 w-full bg-white/5 rounded-full overflow-hidden">
+                <div className="h-full bg-white" style={{ width: `${workloadCite}%` }} />
+              </div>
+              <p className="text-[7px] text-white/20 uppercase tracking-widest">of those lacking time cite workload</p>
+            </div>
+            <div className="space-y-2">
+              <div className="flex justify-between text-[10px] uppercase tracking-widest mb-1">
+                <span className="text-white/60">Pressure Citation</span>
+                <span className="text-white">{pressureCite}%</span>
+              </div>
+              <div className="h-1 w-full bg-white/5 rounded-full overflow-hidden">
+                <div className="h-full bg-white" style={{ width: `${pressureCite}%` }} />
+              </div>
+              <p className="text-[7px] text-white/20 uppercase tracking-widest">of those lacking time cite pressure</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white/5 border border-white/10 p-8">
+        <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Performance Condition Split (Q9)</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-1 bg-white/10">
+          {q9Data.map(item => (
+            <div key={item.option} className={`p-8 bg-black/40 border border-transparent transition-all ${item.option === mostCommonQ9 ? 'border-white/20 ring-1 ring-white/10' : ''}`}>
+              <div className="flex justify-between items-start mb-4">
+                <div className="text-[10px] uppercase tracking-widest text-white/60 font-bold h-8">{item.option}</div>
+                <div className="text-2xl font-serif">{item.percent}%</div>
+              </div>
+              <div className="text-[8px] uppercase tracking-widest text-white/20 mb-2">Dominant Archetype</div>
+              <div className="text-[10px] text-white font-bold uppercase tracking-tight">{item.topArch}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-white/5 border border-white/10 p-8">
+        <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Output vs Effort Analysis</h3>
+        <div className="h-[250px] w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={outputEffortData} margin={{ top: 20, bottom: 20 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" vertical={false} />
+              <XAxis 
+                dataKey="bracket" 
+                axisLine={false} 
+                tickLine={false} 
+                tick={{ fill: '#ffffff40', fontSize: 8 }}
+              />
+              <YAxis hide domain={[0, 100]} />
+              <Tooltip content={<CustomTooltip />} cursor={{ fill: '#ffffff05' }} />
+              <Bar dataKey="percent" fill="#ffffff" radius={[2, 2, 0, 0]} barSize={30} unit="%" />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+        <p className="text-[8px] uppercase tracking-widest text-white/20 mt-4 text-center">
+          % of respondents who say output matched effort per hour bracket.
+        </p>
+      </div>
+    </div>
+  );
+};
+
+const TrustPanel = ({ responses }: { responses: any[] }) => {
+  const total = responses.length;
+  if (total === 0) return <div className="p-20 text-center text-white/20 uppercase tracking-widest">No data available</div>;
+
+  const avgTracking = (responses.reduce((acc, r) => acc + (r.q12 || 0), 0) / total).toFixed(1);
+  const uncomfortableCount = responses.filter(r => (r.q12 || 0) <= 2).length;
+  const uncomfortablePercent = Math.round((uncomfortableCount / total) * 100);
+
+  const distributionData = [5, 4, 3, 2, 1].map(score => ({
+    score: `${score} Stars`,
+    count: responses.filter(r => r.q12 === score).length,
+    percent: total > 0 ? Math.round((responses.filter(r => r.q12 === score).length / total) * 100) : 0
+  }));
+
+  const archetypeComfort = Object.values(ARCHETYPES).map(a => {
+    const archRes = responses.filter(r => r.archetype === a.name);
+    const avg = archRes.length > 0 ? (archRes.reduce((acc, r) => acc + (r.q12 || 0), 0) / archRes.length).toFixed(1) : 0;
+    return { name: a.name, value: Number(avg) };
+  });
+
+  const managerData = responses.filter(r => r.managerQuality);
+  const poorManagerRes = managerData.filter(r => r.managerQuality === "Absent/ineffective");
+  const goodManagerRes = managerData.filter(r => r.managerQuality === "Exceptional/Inspiring");
+  
+  const poorManagerComfort = poorManagerRes.length > 0 ? (poorManagerRes.reduce((acc, r) => acc + (r.q12 || 0), 0) / poorManagerRes.length).toFixed(1) : "N/A";
+  const goodManagerComfort = goodManagerRes.length > 0 ? (goodManagerRes.reduce((acc, r) => acc + (r.q12 || 0), 0) / goodManagerRes.length).toFixed(1) : "N/A";
+
+  const consentGap = Math.round((uncomfortablePercent / 100) * 1000);
+
+  return (
+    <div className="space-y-12">
+      <PanelHeader title="Tracking & Trust" subtitle="Sentiment" />
+      
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-1 bg-white/5 border border-white/10 p-10 flex flex-col items-center justify-center text-center">
+          <div className="text-8xl font-serif mb-4">{avgTracking}</div>
+          <div className="text-[10px] uppercase tracking-[0.3em] text-white/40 font-bold mb-2">Average Comfort</div>
+          <p className="text-[10px] text-white/20 uppercase tracking-widest">Scale 1-5 (5 = Most Comfortable)</p>
+          <div className="mt-8 pt-8 border-t border-white/5 w-full">
+            <div className="text-xl font-serif text-red-500 mb-1">{uncomfortablePercent}%</div>
+            <div className="text-[8px] uppercase tracking-widest text-white/40">Uncomfortable (Rated 1-2)</div>
+          </div>
+        </div>
+
+        <div className="lg:col-span-2 bg-white/5 border border-white/10 p-8">
+          <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Comfort Distribution</h3>
+          <div className="h-[250px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={distributionData} layout="vertical" margin={{ left: 60, right: 40 }}>
+                <XAxis type="number" hide domain={[0, 100]} />
+                <YAxis 
+                  dataKey="score" 
+                  type="category" 
+                  axisLine={false} 
+                  tickLine={false} 
+                  tick={{ fill: '#ffffff40', fontSize: 10 }}
+                  width={60}
+                />
+                <Tooltip content={<CustomTooltip />} cursor={{ fill: '#ffffff05' }} />
+                <Bar dataKey="percent" fill="#ffffff" radius={[0, 2, 2, 0]} barSize={20} unit="%" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="bg-white/5 border border-white/10 p-8">
+          <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Comfort × Archetype</h3>
+          <div className="h-[300px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={archetypeComfort} layout="vertical" margin={{ left: 100, right: 40 }}>
+                <XAxis type="number" hide domain={[0, 5]} />
+                <YAxis 
+                  dataKey="name" 
+                  type="category" 
+                  axisLine={false} 
+                  tickLine={false} 
+                  tick={{ fill: '#ffffff40', fontSize: 8 }}
+                  width={100}
+                />
+                <Tooltip content={<CustomTooltip />} cursor={{ fill: '#ffffff05' }} />
+                <Bar dataKey="value" fill="#ffffff" radius={[0, 2, 2, 0]} barSize={12} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="space-y-8">
+          <div className="bg-white/5 border border-white/10 p-8">
+            <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Comfort × Manager Quality</h3>
+            <div className="grid grid-cols-2 gap-8">
+              <div className="space-y-2">
+                <div className="text-[8px] uppercase tracking-widest text-white/20">Poor Managers</div>
+                <div className="text-3xl font-serif text-red-500">{poorManagerComfort}</div>
+                <p className="text-[7px] text-white/40 uppercase tracking-widest">Avg Comfort Score</p>
+              </div>
+              <div className="space-y-2 border-l border-white/5 pl-8">
+                <div className="text-[8px] uppercase tracking-widest text-white/20">Exceptional Managers</div>
+                <div className="text-3xl font-serif text-green-500">{goodManagerComfort}</div>
+                <p className="text-[7px] text-white/40 uppercase tracking-widest">Avg Comfort Score</p>
+              </div>
+            </div>
+            <p className="mt-6 text-[9px] text-white/40 italic leading-relaxed">
+              Tracking discomfort is often a proxy for distrust of management. The data shows a clear gap based on leadership quality.
+            </p>
+          </div>
+
+          <div className="bg-white/5 border border-white/10 p-8 relative overflow-hidden">
+            <div className="absolute top-0 right-0 p-4 opacity-5">
+              <Users size={80} />
+            </div>
+            <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-6 font-bold">Consent Gap Projection</h3>
+            <div className="text-sm leading-relaxed text-white/80 mb-4">
+              In a <span className="text-white font-bold">1,000-person organization</span> with this cohort's comfort profile, approximately <span className="text-white font-bold underline decoration-red-500/50 underline-offset-4">{consentGap} people</span> would actively resist productivity monitoring.
+            </div>
+            <div className="text-[8px] uppercase tracking-widest text-white/20">Illustrative Projection based on current sentiment</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const DemographicsPanel = ({ responses }: { responses: any[] }) => {
+  const demoResponses = responses.filter(r => r.demographics);
+  const totalDemo = demoResponses.length;
+  const avgAge = totalDemo > 0 ? (demoResponses.reduce((acc, r) => acc + (r.demographics.age || 0), 0) / totalDemo).toFixed(1) : "N/A";
+  const avgExp = totalDemo > 0 ? (demoResponses.reduce((acc, r) => acc + (r.demographics.experience || 0), 0) / totalDemo).toFixed(1) : "N/A";
+
+  return (
+    <div>
+      <PanelHeader title="Demographic Insights" subtitle="Composition" />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="bg-white/5 border border-white/10 p-10 grid grid-cols-2 gap-8">
+          <div className="text-center">
+            <div className="text-5xl font-serif mb-2">{avgAge}</div>
+            <div className="text-[10px] uppercase tracking-[0.2em] text-white/40">Average Age</div>
+          </div>
+          <div className="text-center">
+            <div className="text-5xl font-serif mb-2">{avgExp}</div>
+            <div className="text-[10px] uppercase tracking-[0.2em] text-white/40">Avg Experience</div>
+          </div>
+        </div>
+        <div className="bg-white/5 border border-white/10 p-10">
+          <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Gender Distribution</h3>
+          <div className="space-y-4">
+            {['Male', 'Female', 'Non-binary', 'Prefer not to say'].map(gender => {
+              const count = demoResponses.filter(r => r.demographics?.gender === gender).length;
+              const percent = totalDemo > 0 ? (count / totalDemo) * 100 : 0;
               return (
-                <div key={a.name} className="flex items-center justify-between">
-                  <span className="text-[10px] uppercase tracking-widest font-sans w-48 truncate">{a.name}</span>
-                  <div className="flex items-center gap-6 flex-grow ml-6">
+                <div key={gender} className="flex items-center justify-between text-[10px] uppercase tracking-widest">
+                  <span className="text-white/60">{gender}</span>
+                  <div className="flex items-center gap-4 flex-grow ml-8">
                     <div className="h-[1px] bg-white/10 flex-grow">
-                      <motion.div 
-                        initial={{ width: 0 }}
-                        animate={{ width: `${percent}%` }}
-                        className="h-full bg-white" 
-                      />
+                      <div className="h-full bg-white" style={{ width: `${percent}%` }} />
                     </div>
-                    <span className="text-[10px] font-mono w-8 text-right">{percent.toFixed(0)}%</span>
+                    <span className="w-8 text-right">{Math.round(percent)}%</span>
                   </div>
                 </div>
               );
             })}
           </div>
         </div>
+      </div>
+    </div>
+  );
+};
 
-        {/* Open Text Feed */}
-        <div className="bg-white/5 p-10 border border-border-subtle">
-          <h2 className="text-[10px] uppercase tracking-[0.3em] text-[#999999] mb-10 font-sans font-bold">Live Qualitative Insights</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {responses.filter(r => r.q13 && r.q13.trim()).slice(0, 10).map(r => (
-              <div 
-                key={r.id}
-                className="p-8 border border-border-subtle bg-white/[0.02] text-sm leading-relaxed font-serif italic"
-              >
-                "{r.q13}"
+const LiveFeedPanel = ({ responses }: { responses: any[] }) => {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const archetypes = Object.values(ARCHETYPES).map(a => a.name);
+  
+  const feed = responses
+    .filter(r => r.q13 && r.q13.trim())
+    .sort((a, b) => {
+      const timeA = a.timestamp?.toDate ? a.timestamp.toDate().getTime() : 0;
+      const timeB = b.timestamp?.toDate ? b.timestamp.toDate().getTime() : 0;
+      return timeB - timeA;
+    })
+    .slice(0, 20);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentIndex((prev) => (prev + 1) % archetypes.length);
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [archetypes.length]);
+
+  const now = new Date().getTime();
+  const last5m = responses.filter(r => r.timestamp?.toDate && (now - r.timestamp.toDate().getTime()) < 5 * 60 * 1000).length;
+  const last30m = responses.filter(r => r.timestamp?.toDate && (now - r.timestamp.toDate().getTime()) < 30 * 60 * 1000).length;
+  const last1h = responses.filter(r => r.timestamp?.toDate && (now - r.timestamp.toDate().getTime()) < 60 * 60 * 1000).length;
+
+  const getTimeAgo = (timestamp: any) => {
+    if (!timestamp?.toDate) return "Just now";
+    const seconds = Math.floor((now - timestamp.toDate().getTime()) / 1000);
+    if (seconds < 60) return `${seconds}s ago`;
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `${minutes}m ago`;
+    const hours = Math.floor(minutes / 60);
+    return `${hours}h ago`;
+  };
+
+  const activeArch = archetypes[currentIndex];
+  const archCount = responses.filter(r => r.archetype === activeArch).length;
+  const archPercent = responses.length > 0 ? Math.round((archCount / responses.length) * 100) : 0;
+
+  return (
+    <div className="space-y-12">
+      <PanelHeader title="Qualitative Intelligence" subtitle="Live Feed" />
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-2 space-y-6">
+          <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-6 font-bold">Live Qualitative Feed</h3>
+          <div className="space-y-4">
+            <AnimatePresence initial={false}>
+              {feed.map((r, idx) => (
+                <motion.div 
+                  key={r.id || idx}
+                  initial={{ opacity: 0, y: -20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                  className="p-6 border border-white/10 bg-white/[0.02] relative group hover:bg-white/[0.04] transition-all"
+                >
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="text-[8px] uppercase tracking-[0.2em] text-white/40 font-bold px-2 py-1 border border-white/10 rounded-sm">
+                      {r.archetype}
+                    </div>
+                    <div className="text-[8px] font-mono text-white/20 uppercase tracking-widest">
+                      {getTimeAgo(r.timestamp)}
+                    </div>
+                  </div>
+                  <div className="text-sm leading-relaxed font-serif italic text-white/90 pr-8">
+                    "{r.q13}"
+                  </div>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+            {feed.length === 0 && (
+              <div className="p-12 border border-dashed border-white/10 text-center text-white/20 uppercase tracking-widest text-[10px]">
+                Waiting for qualitative input...
               </div>
-            ))}
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-8">
+          <div className="bg-white/5 border border-white/10 p-8">
+            <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Response Velocity</h3>
+            <div className="space-y-8">
+              <div className="flex justify-between items-end">
+                <div className="text-[8px] uppercase tracking-widest text-white/40">Last 5 Minutes</div>
+                <div className="text-4xl font-serif text-white">{last5m}</div>
+              </div>
+              <div className="flex justify-between items-end">
+                <div className="text-[8px] uppercase tracking-widest text-white/40">Last 30 Minutes</div>
+                <div className="text-4xl font-serif text-white/60">{last30m}</div>
+              </div>
+              <div className="flex justify-between items-end">
+                <div className="text-[8px] uppercase tracking-widest text-white/40">Last 1 Hour</div>
+                <div className="text-4xl font-serif text-white/30">{last1h}</div>
+              </div>
+            </div>
+            <div className="mt-8 pt-8 border-t border-white/5 flex items-center gap-3">
+              <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+              <span className="text-[8px] uppercase tracking-[0.3em] text-white/40 font-bold">Live Stream Active</span>
+            </div>
+          </div>
+
+          <div className="bg-white/5 border border-white/10 p-8 h-[200px] flex flex-col justify-center items-center text-center relative overflow-hidden">
+            <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold absolute top-8">Live Archetype Ticker</h3>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeArch}
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 1.1 }}
+                transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+                className="space-y-4"
+              >
+                <div className="text-5xl font-serif text-white">{archPercent}%</div>
+                <div className="text-[10px] uppercase tracking-[0.4em] text-white/60 font-bold">{activeArch}</div>
+              </motion.div>
+            </AnimatePresence>
+            <div className="absolute bottom-4 w-full px-8">
+              <div className="h-[1px] bg-white/10 w-full">
+                <motion.div 
+                  key={activeArch}
+                  initial={{ width: "0%" }}
+                  animate={{ width: "100%" }}
+                  transition={{ duration: 5, ease: "linear" }}
+                  className="h-full bg-white/40"
+                />
+              </div>
+            </div>
           </div>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 };
 
@@ -603,6 +1510,10 @@ const ManageEntries = ({ onBack }: { onBack: () => void }) => {
     } catch (e) {
       console.error(e);
     }
+  };
+
+  const viewDetails = (id: string) => {
+    window.open(`${window.location.origin}?id=${id}`, '_blank');
   };
 
   if (loading) return <div className="min-h-screen bg-black text-white flex items-center justify-center font-sans tracking-tight-custom">Loading...</div>;
@@ -633,7 +1544,7 @@ const ManageEntries = ({ onBack }: { onBack: () => void }) => {
             </thead>
             <tbody className="text-xs">
               {responses.map(r => (
-                <tr key={r.id} className="border-b border-white/5 hover:bg-white/[0.02] transition-all">
+                <tr key={r.id} className="border-b border-white/5 hover:bg-white/[0.02] transition-all group">
                   <td className="p-4 text-[#999999] font-mono">
                     {r.timestamp?.toDate ? r.timestamp.toDate().toLocaleDateString() : 'N/A'}
                   </td>
@@ -650,7 +1561,13 @@ const ManageEntries = ({ onBack }: { onBack: () => void }) => {
                   <td className="p-4 max-w-xs truncate italic text-[#666666]">
                     {r.q13 || 'N/A'}
                   </td>
-                  <td className="p-4 text-right">
+                  <td className="p-4 text-right space-x-4">
+                    <button 
+                      onClick={() => viewDetails(r.id)}
+                      className="text-blue-500/50 hover:text-blue-500 uppercase tracking-widest text-[9px] font-bold transition-all opacity-0 group-hover:opacity-100"
+                    >
+                      View Details
+                    </button>
                     <button 
                       onClick={() => handleDelete(r.id)}
                       className="text-red-500/50 hover:text-red-500 uppercase tracking-widest text-[9px] font-bold transition-all"
@@ -719,19 +1636,30 @@ const LiveStatsTicker = ({ onOpenDemographics }: { onOpenDemographics: () => voi
           </motion.div>
         </AnimatePresence>
       </div>
-      
-      <button 
-        onClick={onOpenDemographics}
-        className="text-[10px] uppercase tracking-[0.3em] text-white/40 hover:text-white transition-all border border-white/10 px-6 py-3 hover:bg-white/5"
-      >
-        + Add Demographic Data
-      </button>
     </div>
   );
 };
 
 const DemographicModal = ({ isOpen, onClose, onSubmit }: { isOpen: boolean, onClose: () => void, onSubmit: (data: any) => void }) => {
   const [data, setData] = useState({ age: '', gender: '', experience: '' });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSuccess, setIsSuccess] = useState(false);
+
+  const handleSubmit = async () => {
+    setIsSubmitting(true);
+    try {
+      await onSubmit(data);
+      setIsSuccess(true);
+      setTimeout(() => {
+        setIsSuccess(false);
+        setIsSubmitting(false);
+        setData({ age: '', gender: '', experience: '' });
+        onClose();
+      }, 2000);
+    } catch (e) {
+      setIsSubmitting(false);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -748,57 +1676,83 @@ const DemographicModal = ({ isOpen, onClose, onSubmit }: { isOpen: boolean, onCl
         animate={{ opacity: 1, y: 0, scale: 1 }}
         className="relative bg-[#0f0f0f] border border-border-subtle p-10 w-full max-w-[450px] z-10"
       >
-        <h2 className="text-2xl font-serif mb-8 text-center">Demographic Data</h2>
-        <div className="space-y-8">
-          <div>
-            <label className="text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-3 block font-sans">Q1. Age</label>
-            <input 
-              type="number" 
-              placeholder="Enter age"
-              className="w-full bg-white/5 border border-border-subtle p-4 text-white outline-none focus:border-white/30 transition-all font-sans text-sm"
-              value={data.age}
-              onChange={(e) => setData({ ...data, age: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className="text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-3 block font-sans">Q2. Gender</label>
-            <select 
-              className="w-full bg-white/5 border border-border-subtle p-4 text-white outline-none focus:border-white/30 transition-all font-sans text-sm appearance-none"
-              value={data.gender}
-              onChange={(e) => setData({ ...data, gender: e.target.value })}
+        <AnimatePresence mode="wait">
+          {isSuccess ? (
+            <motion.div 
+              key="success"
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.8 }}
+              className="flex flex-col items-center justify-center py-12"
             >
-              <option value="" disabled className="bg-black">Select gender</option>
-              <option value="Male" className="bg-black">Male</option>
-              <option value="Female" className="bg-black">Female</option>
-              <option value="Non-binary" className="bg-black">Non-binary</option>
-              <option value="Prefer not to say" className="bg-black">Prefer not to say</option>
-            </select>
-          </div>
-          <div>
-            <label className="text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-3 block font-sans">Q3. Experience (in years)</label>
-            <input 
-              type="number" 
-              placeholder="Years of experience"
-              className="w-full bg-white/5 border border-border-subtle p-4 text-white outline-none focus:border-white/30 transition-all font-sans text-sm"
-              value={data.experience}
-              onChange={(e) => setData({ ...data, experience: e.target.value })}
-            />
-          </div>
-        </div>
-        <div className="mt-12 flex flex-col gap-4">
-          <button 
-            onClick={() => onSubmit(data)}
-            className="bg-white text-black py-4 uppercase tracking-[0.2em] font-bold text-xs hover:bg-off-white transition-colors font-sans"
-          >
-            Submit Data
-          </button>
-          <button 
-            onClick={onClose}
-            className="text-[10px] uppercase tracking-[0.2em] text-[#444444] hover:text-white transition-colors font-sans"
-          >
-            Cancel
-          </button>
-        </div>
+              <div className="w-16 h-16 bg-green-500 rounded-full flex items-center justify-center mb-6 shadow-[0_0_30px_rgba(34,197,94,0.3)]">
+                <Check size={32} className="text-black" />
+              </div>
+              <h2 className="text-2xl font-serif mb-2">Thank you</h2>
+              <p className="text-[10px] uppercase tracking-[0.2em] text-white/40">Data submitted successfully</p>
+            </motion.div>
+          ) : (
+            <motion.div 
+              key="form"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
+              <h2 className="text-2xl font-serif mb-8 text-center">Demographic Data</h2>
+              <div className="space-y-8">
+                <div>
+                  <label className="text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-3 block font-sans">Q1. Age</label>
+                  <input 
+                    type="number" 
+                    placeholder="Enter age"
+                    className="w-full bg-white/5 border border-border-subtle p-4 text-white outline-none focus:border-white/30 transition-all font-sans text-sm"
+                    value={data.age}
+                    onChange={(e) => setData({ ...data, age: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-3 block font-sans">Q2. Gender</label>
+                  <select 
+                    className="w-full bg-white/5 border border-border-subtle p-4 text-white outline-none focus:border-white/30 transition-all font-sans text-sm appearance-none"
+                    value={data.gender}
+                    onChange={(e) => setData({ ...data, gender: e.target.value })}
+                  >
+                    <option value="" disabled className="bg-black">Select gender</option>
+                    <option value="Male" className="bg-black">Male</option>
+                    <option value="Female" className="bg-black">Female</option>
+                    <option value="Non-binary" className="bg-black">Non-binary</option>
+                    <option value="Prefer not to say" className="bg-black">Prefer not to say</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-3 block font-sans">Q3. Experience (in years)</label>
+                  <input 
+                    type="number" 
+                    placeholder="Years of experience"
+                    className="w-full bg-white/5 border border-border-subtle p-4 text-white outline-none focus:border-white/30 transition-all font-sans text-sm"
+                    value={data.experience}
+                    onChange={(e) => setData({ ...data, experience: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="mt-12 flex flex-col gap-4">
+                <button 
+                  onClick={handleSubmit}
+                  disabled={isSubmitting}
+                  className="bg-white text-black py-4 uppercase tracking-[0.2em] font-bold text-xs hover:bg-off-white transition-colors font-sans disabled:opacity-50"
+                >
+                  {isSubmitting ? 'Submitting...' : 'Submit Data'}
+                </button>
+                <button 
+                  onClick={onClose}
+                  className="text-[10px] uppercase tracking-[0.2em] text-[#444444] hover:text-white transition-colors font-sans"
+                >
+                  Cancel
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </motion.div>
     </div>
   );
@@ -842,7 +1796,10 @@ export default function App() {
       "My physical environment",
       "How much autonomy I have",
       "Having the right tools"
-    ], q11: {}, q12: 0, q13: ''
+    ], q11: {}, q12: 0, q13: '',
+    workContext: '',
+    managerQuality: '',
+    workMode: ''
   });
   const [startTime, setStartTime] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
@@ -854,6 +1811,27 @@ export default function App() {
     console.error(`Firestore Error [${operationType}] on ${path}: ${msg}`);
     setError(`Firestore Error: ${msg}`);
   };
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('id');
+    if (id) {
+      const fetchDoc = async () => {
+        try {
+          const docRef = doc(db, "responses", id);
+          const docSnap = await getDoc(docRef);
+          if (docSnap.exists()) {
+            const data = docSnap.data();
+            setState(data as QuizState);
+            setScreen('results');
+          }
+        } catch (e) {
+          console.error("Error fetching deep link result:", e);
+        }
+      };
+      fetchDoc();
+    }
+  }, []);
 
   useEffect(() => {
     // Analytics or startup logic could go here
@@ -885,6 +1863,11 @@ export default function App() {
     setScreen(target);
   };
 
+  const handleAnswerDirect = (key: keyof QuizState, value: any, nextScreen: string) => {
+    setState(prev => ({ ...prev, [key]: value }));
+    setScreen(nextScreen);
+  };
+
   const submitDemographics = async (demoData: any) => {
     if (!lastDocId) {
       console.error("No lastDocId found to update demographics.");
@@ -899,8 +1882,6 @@ export default function App() {
           experience: parseInt(demoData.experience) || 0
         }
       });
-      setShowDemoModal(false);
-      alert("Demographic data added successfully.");
     } catch (e) {
       handleFirestoreError(e, "update", "responses");
     }
@@ -924,6 +1905,7 @@ export default function App() {
       if (state.q4 === "I have") attritionRiskScore += 3;
       if (state.q5 === "The pressure became unsustainable") attritionRiskScore += 2;
       if (state.q5 === "No growth or forward movement") attritionRiskScore += 2;
+      if (state.q5 === "Change in career path/better opportunity") attritionRiskScore += 2;
       if (state.q2 === "Pressure and stress") attritionRiskScore += 1;
       if (state.q11["I felt stretched but not overwhelmed"] === "Rarely") attritionRiskScore += 2;
       
@@ -1046,6 +2028,9 @@ export default function App() {
         overloadIndex,
         burnoutRisk,
         stabilityScore,
+        workContext: state.workContext,
+        managerQuality: state.managerQuality,
+        workMode: state.workMode,
         timestamp: serverTimestamp(),
         completionSeconds: Math.floor((Date.now() - startTime) / 1000)
       };
@@ -1124,7 +2109,7 @@ export default function App() {
       )}
 
       {screen !== 'welcome' && screen !== 'results' && screen !== 'loading' && screen !== 'dashboard' && (
-        <ProgressBar current={parseInt(screen.replace('q', ''))} total={13} />
+        <ProgressBar current={screen.startsWith('q_') ? (screen === 'q_work' ? 14 : screen === 'q_manager' ? 15 : screen === 'q_workmode' ? 16 : parseInt(screen.replace('q', ''))) : parseInt(screen.replace('q', ''))} total={16} />
       )}
       
       <AnimatePresence mode="wait">
@@ -1153,7 +2138,7 @@ export default function App() {
 
         {screen === 'q1' && (
           <ScreenWrapper id="q1">
-            <QuestionHeader current={1} total={13} />
+            <QuestionHeader current={1} total={16} />
             <h2 className="text-3xl font-serif mb-12">How often do you feel genuinely motivated in your work or studies?</h2>
             <div className="w-full">
               <AnswerTile text="Almost always" onClick={() => handleAnswer('q1', 'Almost always', 'q2')} selected={state.q1 === 'Almost always'} />
@@ -1166,7 +2151,7 @@ export default function App() {
 
         {screen === 'q2' && (
           <ScreenWrapper id="q2">
-            <QuestionHeader current={2} total={13} />
+            <QuestionHeader current={2} total={16} />
             <h2 className="text-3xl font-serif mb-12">What's your biggest day-to-day challenge?</h2>
             <div className="w-full">
               <AnswerTile text="Staying focused / avoiding distraction" onClick={() => handleAnswer('q2', 'Staying focused / avoiding distraction', 'q3')} selected={state.q2 === 'Staying focused / avoiding distraction'} />
@@ -1179,7 +2164,7 @@ export default function App() {
 
         {screen === 'q3' && (
           <ScreenWrapper id="q3">
-            <QuestionHeader current={3} total={13} />
+            <QuestionHeader current={3} total={16} />
             <h2 className="text-3xl font-serif mb-12">On a typical day, how many hours of genuinely productive work do you get in?</h2>
             <div className="w-full">
               <AnswerTile text="Less than 2 hours" onClick={() => handleAnswer('q3', 'Less than 2 hours', 'q4')} selected={state.q3 === 'Less than 2 hours'} />
@@ -1192,7 +2177,7 @@ export default function App() {
 
         {screen === 'q4' && (
           <ScreenWrapper id="q4">
-            <QuestionHeader current={4} total={13} />
+            <QuestionHeader current={4} total={16} />
             <h2 className="text-3xl font-serif mb-12">Have you seriously considered quitting something - a job, course, or program - in the past 12 months?</h2>
             <div className="grid grid-cols-2 gap-4 w-full">
               <AnswerTile text="I have" onClick={() => handleAnswer('q4', 'I have', 'q5')} selected={state.q4 === 'I have'} />
@@ -1203,12 +2188,13 @@ export default function App() {
 
         {screen === 'q5' && (
           <ScreenWrapper id="q5">
-            <QuestionHeader current={5} total={13} />
+            <QuestionHeader current={5} total={16} />
             <h2 className="text-3xl font-serif mb-12">What was mainly driving it?</h2>
             <div className="w-full">
               <AnswerTile text="The pressure became unsustainable" onClick={() => handleAnswer('q5', 'The pressure became unsustainable', 'q6')} selected={state.q5 === 'The pressure became unsustainable'} />
               <AnswerTile text="I felt unseen or unsupported" onClick={() => handleAnswer('q5', 'I felt unseen or unsupported', 'q6')} selected={state.q5 === 'I felt unseen or unsupported'} />
               <AnswerTile text="No growth or forward movement" onClick={() => handleAnswer('q5', 'No growth or forward movement', 'q6')} selected={state.q5 === 'No growth or forward movement'} />
+              <AnswerTile text="Change in career path/better opportunity" onClick={() => handleAnswer('q5', 'Change in career path/better opportunity', 'q6')} selected={state.q5 === 'Change in career path/better opportunity'} />
               <AnswerTile text="What I signed up for wasn't what I got" onClick={() => handleAnswer('q5', "What I signed up for wasn't what I got", 'q6')} selected={state.q5 === "What I signed up for wasn't what I got"} />
             </div>
           </ScreenWrapper>
@@ -1216,7 +2202,7 @@ export default function App() {
 
         {screen === 'q6' && (
           <ScreenWrapper id="q6">
-            <QuestionHeader current={6} total={13} />
+            <QuestionHeader current={6} total={16} />
             <h2 className="text-3xl font-serif mb-12">What motivates you most right now?</h2>
             <div className="w-full">
               <AnswerTile text="Hitting goals / winning" onClick={() => handleAnswer('q6', 'Hitting goals / winning', 'q8')} selected={state.q6 === 'Hitting goals / winning'} />
@@ -1230,7 +2216,7 @@ export default function App() {
 
         {screen === 'q7' && (
           <ScreenWrapper id="q7">
-            <QuestionHeader current={7} total={13} />
+            <QuestionHeader current={7} total={16} />
             <h2 className="text-3xl font-serif mb-12">Right now do you care more about growing as a person, or doing work that has real impact?</h2>
             <div className="w-full">
               <AnswerTile text="Growing as a person" onClick={() => handleAnswer('q7', 'Growing as a person', 'q9')} selected={state.q7 === 'Growing as a person'} />
@@ -1242,7 +2228,7 @@ export default function App() {
 
         {screen === 'q8' && (
           <ScreenWrapper id="q8">
-            <QuestionHeader current={8} total={13} />
+            <QuestionHeader current={8} total={16} />
             <h2 className="text-3xl font-serif mb-12">How do you prefer your rewards?</h2>
             <div className="w-full">
               <AnswerTile text="Fast - I want to see results quickly" onClick={() => handleAnswer('q8', 'Fast - I want to see results quickly', 'q9')} selected={state.q8 === 'Fast - I want to see results quickly'} />
@@ -1253,7 +2239,7 @@ export default function App() {
 
         {screen === 'q9' && (
           <ScreenWrapper id="q9">
-            <QuestionHeader current={9} total={13} />
+            <QuestionHeader current={9} total={16} />
             <h2 className="text-3xl font-serif mb-12">When do you actually perform at your best?</h2>
             <div className="grid grid-cols-2 gap-4 w-full">
               {[
@@ -1279,7 +2265,7 @@ export default function App() {
 
         {screen === 'q10' && (
           <ScreenWrapper id="q10">
-            <QuestionHeader current={10} total={13} />
+            <QuestionHeader current={10} total={16} />
             <h2 className="text-2xl font-serif mb-2">Rank what impacts your performance most.</h2>
             <p className="text-[10px] text-[#999999] mb-8 uppercase tracking-[0.2em] font-sans tracking-tight-custom">↑ Most important at top</p>
             
@@ -1319,7 +2305,7 @@ export default function App() {
 
         {screen === 'q11' && (
           <ScreenWrapper id="q11">
-            <QuestionHeader current={11} total={13} />
+            <QuestionHeader current={11} total={16} />
             <h2 className="text-2xl font-serif mb-8">How true was each of these in the last month?</h2>
             <div className="w-full space-y-10 mb-12">
               {[
@@ -1359,7 +2345,7 @@ export default function App() {
 
         {screen === 'q12' && (
           <ScreenWrapper id="q12">
-            <QuestionHeader current={12} total={13} />
+            <QuestionHeader current={12} total={16} />
             <h2 className="text-2xl font-serif mb-2">How comfortable are you with employers tracking your productivity?</h2>
             <p className="text-xs text-[#999999] mb-12 font-sans tracking-tight-custom">(keystrokes, time on tasks, output data)</p>
             <div className="flex justify-between w-full mb-8">
@@ -1382,7 +2368,7 @@ export default function App() {
             <button 
               disabled={state.q12 === 0}
               onClick={() => {
-                setScreen('q13');
+                setScreen('q_work');
               }} 
               className={`bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm w-full font-sans tracking-tight-custom ${state.q12 === 0 ? 'opacity-50' : ''}`}
             >
@@ -1391,9 +2377,48 @@ export default function App() {
           </ScreenWrapper>
         )}
 
+        {screen === 'q_work' && (
+          <ScreenWrapper id="q_work">
+            <QuestionHeader current={13} total={16} />
+            <h2 className="text-3xl font-serif mb-12">What best describes your current situation?</h2>
+            <div className="w-full">
+              <AnswerTile text="Full-time employed" onClick={() => handleAnswerDirect('workContext', 'Full-time employed', 'q_manager')} selected={state.workContext === 'Full-time employed'} />
+              <AnswerTile text="Part-time / freelance" onClick={() => handleAnswerDirect('workContext', 'Part-time / freelance', 'q_manager')} selected={state.workContext === 'Part-time / freelance'} />
+              <AnswerTile text="Student only" onClick={() => handleAnswerDirect('workContext', 'Student only', 'q_manager')} selected={state.workContext === 'Student only'} />
+              <AnswerTile text="Student + working" onClick={() => handleAnswerDirect('workContext', 'Student + working', 'q_manager')} selected={state.workContext === 'Student + working'} />
+            </div>
+          </ScreenWrapper>
+        )}
+
+        {screen === 'q_manager' && (
+          <ScreenWrapper id="q_manager">
+            <QuestionHeader current={14} total={16} />
+            <h2 className="text-3xl font-serif mb-12">How would you describe the person most responsible for your performance right now?</h2>
+            <div className="w-full">
+              <AnswerTile text="Highly supportive and present" onClick={() => handleAnswerDirect('managerQuality', 'Highly supportive and present', 'q_workmode')} selected={state.managerQuality === 'Highly supportive and present'} />
+              <AnswerTile text="Hands-off but fair" onClick={() => handleAnswerDirect('managerQuality', 'Hands-off but fair', 'q_workmode')} selected={state.managerQuality === 'Hands-off but fair'} />
+              <AnswerTile text="Inconsistent or unpredictable" onClick={() => handleAnswerDirect('managerQuality', 'Inconsistent or unpredictable', 'q_workmode')} selected={state.managerQuality === 'Inconsistent or unpredictable'} />
+              <AnswerTile text="Largely absent or ineffective" onClick={() => handleAnswerDirect('managerQuality', 'Largely absent or ineffective', 'q_workmode')} selected={state.managerQuality === 'Largely absent or ineffective'} />
+            </div>
+          </ScreenWrapper>
+        )}
+
+        {screen === 'q_workmode' && (
+          <ScreenWrapper id="q_workmode">
+            <QuestionHeader current={15} total={16} />
+            <h2 className="text-3xl font-serif mb-12">How do you primarily work or study?</h2>
+            <div className="w-full">
+              <AnswerTile text="Fully in-person" onClick={() => handleAnswerDirect('workMode', 'Fully in-person', 'q13')} selected={state.workMode === 'Fully in-person'} />
+              <AnswerTile text="Hybrid" onClick={() => handleAnswerDirect('workMode', 'Hybrid', 'q13')} selected={state.workMode === 'Hybrid'} />
+              <AnswerTile text="Fully remote" onClick={() => handleAnswerDirect('workMode', 'Fully remote', 'q13')} selected={state.workMode === 'Fully remote'} />
+              <AnswerTile text="It varies constantly" onClick={() => handleAnswerDirect('workMode', 'It varies constantly', 'q13')} selected={state.workMode === 'It varies constantly'} />
+            </div>
+          </ScreenWrapper>
+        )}
+
         {screen === 'q13' && (
           <ScreenWrapper id="q13">
-            <QuestionHeader current={13} total={13} />
+            <QuestionHeader current={16} total={16} />
             <h2 className="text-2xl font-serif mb-8">One thing that would genuinely change your performance or motivation right now:</h2>
             <textarea
               className="w-full h-40 bg-white/5 border border-border-subtle p-6 text-white placeholder:text-[#444444] mb-8 outline-none focus:border-white/30 transition-all font-sans tracking-tight-custom text-sm"
