@@ -1573,9 +1573,106 @@ const LiveFeedPanel = ({ responses }: { responses: any[] }) => {
   );
 };
 
+const EntryDetailsModal = ({ entry, onClose }: { entry: any, onClose: () => void }) => {
+  if (!entry) return null;
+  return (
+    <div className="fixed inset-0 bg-black/90 backdrop-blur-sm z-50 overflow-y-auto p-8 flex justify-center items-start">
+      <div className="bg-[#050505] border border-white/10 w-full max-w-4xl p-8 relative mt-12 mb-12">
+        <button onClick={onClose} className="absolute top-6 right-6 text-white/40 hover:text-white">
+          <X size={20} />
+        </button>
+        
+        <div className="mb-12">
+          <div className="text-[10px] uppercase tracking-[0.4em] text-white/40 mb-2">Response ID: {entry.id}</div>
+          <h2 className="text-3xl font-serif text-white">{entry.archetype}</h2>
+          <div className="text-xs text-white/60 mt-2 font-mono">
+            {entry.timestamp?.toDate ? entry.timestamp.toDate().toLocaleString() : 'N/A'}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-12">
+          <StatCard label="Engagement" value={entry.engagementIndex} icon={<Activity size={16} />} />
+          <StatCard label="Attrition Risk" value={entry.attritionRiskScore} icon={<ShieldAlert size={16} />} color={entry.attritionRiskScore > 60 ? "text-red-500" : "text-white"} />
+          <StatCard label="Overload Index" value={entry.overloadIndex} icon={<Zap size={16} />} />
+        </div>
+
+        <div className="space-y-8">
+          <div className="bg-white/5 border border-white/10 p-6">
+            <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-6 font-bold">Demographics & Context</h3>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+              <div>
+                <div className="text-[8px] uppercase tracking-widest text-white/40 mb-1">Age</div>
+                <div className="text-sm">{entry.demographics?.age || 'N/A'}</div>
+              </div>
+              <div>
+                <div className="text-[8px] uppercase tracking-widest text-white/40 mb-1">Gender</div>
+                <div className="text-sm">{entry.demographics?.gender || 'N/A'}</div>
+              </div>
+              <div>
+                <div className="text-[8px] uppercase tracking-widest text-white/40 mb-1">Experience</div>
+                <div className="text-sm">{entry.demographics?.experience ? `${entry.demographics.experience} years` : 'N/A'}</div>
+              </div>
+              <div>
+                <div className="text-[8px] uppercase tracking-widest text-white/40 mb-1">Work Mode</div>
+                <div className="text-sm">{entry.workMode || 'N/A'}</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white/5 border border-white/10 p-6">
+            <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-6 font-bold">Key Answers</h3>
+            <div className="space-y-6">
+              <div>
+                <div className="text-[10px] uppercase tracking-widest text-white/40 mb-2">Q4: Attrition Intent</div>
+                <div className={`text-sm ${entry.q4 === "I have" ? "text-red-500" : "text-white"}`}>{entry.q4 || 'N/A'}</div>
+              </div>
+              {entry.q5 && (
+                <div>
+                  <div className="text-[10px] uppercase tracking-widest text-white/40 mb-2">Q5: Primary Driver for Leaving</div>
+                  <div className="text-sm">{entry.q5}</div>
+                </div>
+              )}
+              <div>
+                <div className="text-[10px] uppercase tracking-widest text-white/40 mb-2">Q6: Motivation</div>
+                <div className="text-sm">{entry.q6 || 'N/A'}</div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-widest text-white/40 mb-2">Q9: Best Performance Condition</div>
+                <div className="text-sm">{entry.q9 || 'N/A'}</div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-widest text-white/40 mb-2">Q10: Primary Constraints</div>
+                <div className="text-sm">
+                  {entry.q10 && Array.isArray(entry.q10) ? (
+                    <ul className="list-disc list-inside space-y-1">
+                      {entry.q10.map((c: string, i: number) => <li key={i}>{c}</li>)}
+                    </ul>
+                  ) : 'N/A'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-widest text-white/40 mb-2">Q12: Tracking Comfort</div>
+                <div className="text-sm">{entry.q12 ? `${entry.q12} / 5` : 'N/A'}</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white/5 border border-white/10 p-6">
+            <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-6 font-bold">Open Feedback (Q13)</h3>
+            <div className="text-sm text-white/80 italic leading-relaxed">
+              "{entry.q13 || 'No additional feedback provided.'}"
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const ManageEntries = ({ onBack }: { onBack: () => void }) => {
   const [responses, setResponses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedEntry, setSelectedEntry] = useState<any | null>(null);
 
   useEffect(() => {
     const q = query(collection(db, "responses"), orderBy("timestamp", "desc"));
@@ -1596,13 +1693,15 @@ const ManageEntries = ({ onBack }: { onBack: () => void }) => {
   };
 
   const viewDetails = (id: string) => {
-    window.open(`${window.location.origin}?id=${id}`, '_blank');
+    const entry = responses.find(r => r.id === id);
+    if (entry) setSelectedEntry(entry);
   };
 
   if (loading) return <div className="min-h-screen bg-black text-white flex items-center justify-center font-sans tracking-tight-custom">Loading...</div>;
 
   return (
     <div className="min-h-screen bg-black text-white p-8 font-sans tracking-tight-custom">
+      {selectedEntry && <EntryDetailsModal entry={selectedEntry} onClose={() => setSelectedEntry(null)} />}
       <div className="max-w-6xl mx-auto">
         <div className="flex justify-between items-center mb-12">
           <h1 className="text-3xl font-serif">Manage Entries</h1>
@@ -1670,7 +1769,7 @@ const ManageEntries = ({ onBack }: { onBack: () => void }) => {
 
 // --- Logic ---
 
-const LiveStatsTicker = ({ onOpenDemographics }: { onOpenDemographics: () => void }) => {
+const LiveStatsTicker = () => {
   const [stats, setStats] = useState<{ name: string; percent: number }[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -1723,124 +1822,6 @@ const LiveStatsTicker = ({ onOpenDemographics }: { onOpenDemographics: () => voi
   );
 };
 
-const DemographicModal = ({ isOpen, onClose, onSubmit }: { isOpen: boolean, onClose: () => void, onSubmit: (data: any) => void }) => {
-  const [data, setData] = useState({ age: '', gender: '', experience: '' });
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
-
-  const handleSubmit = async () => {
-    setIsSubmitting(true);
-    try {
-      await onSubmit(data);
-      setIsSuccess(true);
-      setTimeout(() => {
-        setIsSuccess(false);
-        setIsSubmitting(false);
-        setData({ age: '', gender: '', experience: '' });
-        onClose();
-      }, 2000);
-    } catch (e) {
-      setIsSubmitting(false);
-    }
-  };
-
-  if (!isOpen) return null;
-
-  return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-6">
-      <motion.div 
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        className="absolute inset-0 bg-black/90 backdrop-blur-md"
-        onClick={onClose}
-      />
-      <motion.div 
-        initial={{ opacity: 0, y: 20, scale: 0.95 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        className="relative bg-[#0f0f0f] border border-border-subtle p-10 w-full max-w-[450px] z-10"
-      >
-        <AnimatePresence mode="wait">
-          {isSuccess ? (
-            <motion.div 
-              key="success"
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.8 }}
-              className="flex flex-col items-center justify-center py-12"
-            >
-              <div className="w-16 h-16 bg-green-500 rounded-full flex items-center justify-center mb-6 shadow-[0_0_30px_rgba(34,197,94,0.3)]">
-                <Check size={32} className="text-black" />
-              </div>
-              <h2 className="text-2xl font-serif mb-2">Thank you</h2>
-              <p className="text-[10px] uppercase tracking-[0.2em] text-white/40">Data submitted successfully</p>
-            </motion.div>
-          ) : (
-            <motion.div 
-              key="form"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-            >
-              <h2 className="text-2xl font-serif mb-8 text-center">Demographic Data</h2>
-              <div className="space-y-8">
-                <div>
-                  <label className="text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-3 block font-sans">Q1. Age</label>
-                  <input 
-                    type="number" 
-                    placeholder="Enter age"
-                    className="w-full bg-white/5 border border-border-subtle p-4 text-white outline-none focus:border-white/30 transition-all font-sans text-sm"
-                    value={data.age}
-                    onChange={(e) => setData({ ...data, age: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-3 block font-sans">Q2. Gender</label>
-                  <select 
-                    className="w-full bg-white/5 border border-border-subtle p-4 text-white outline-none focus:border-white/30 transition-all font-sans text-sm appearance-none"
-                    value={data.gender}
-                    onChange={(e) => setData({ ...data, gender: e.target.value })}
-                  >
-                    <option value="" disabled className="bg-black">Select gender</option>
-                    <option value="Male" className="bg-black">Male</option>
-                    <option value="Female" className="bg-black">Female</option>
-                    <option value="Non-binary" className="bg-black">Non-binary</option>
-                    <option value="Prefer not to say" className="bg-black">Prefer not to say</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-3 block font-sans">Q3. Experience (in years)</label>
-                  <input 
-                    type="number" 
-                    placeholder="Years of experience"
-                    className="w-full bg-white/5 border border-border-subtle p-4 text-white outline-none focus:border-white/30 transition-all font-sans text-sm"
-                    value={data.experience}
-                    onChange={(e) => setData({ ...data, experience: e.target.value })}
-                  />
-                </div>
-              </div>
-              <div className="mt-12 flex flex-col gap-4">
-                <button 
-                  onClick={handleSubmit}
-                  disabled={isSubmitting}
-                  className="bg-white text-black py-4 uppercase tracking-[0.2em] font-bold text-xs hover:bg-off-white transition-colors font-sans disabled:opacity-50"
-                >
-                  {isSubmitting ? 'Submitting...' : 'Submit Data'}
-                </button>
-                <button 
-                  onClick={onClose}
-                  className="text-[10px] uppercase tracking-[0.2em] text-[#444444] hover:text-white transition-colors font-sans"
-                >
-                  Cancel
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.div>
-    </div>
-  );
-};
-
 const CalculatingState = () => {
   return (
     <ScreenWrapper id="loading">
@@ -1882,12 +1863,12 @@ export default function App() {
     ], q11: {}, q12: 0, q13: '',
     workContext: '',
     managerQuality: '',
-    workMode: ''
+    workMode: '',
+    demographics: { age: undefined, gender: '', experience: undefined }
   });
   const [startTime, setStartTime] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
   const [lastDocId, setLastDocId] = useState<string | null>(null);
-  const [showDemoModal, setShowDemoModal] = useState(false);
 
   const handleFirestoreError = (error: unknown, operationType: string, path: string | null) => {
     const msg = error instanceof Error ? error.message : String(error);
@@ -1949,25 +1930,6 @@ export default function App() {
   const handleAnswerDirect = (key: keyof QuizState, value: any, nextScreen: string) => {
     setState(prev => ({ ...prev, [key]: value }));
     setScreen(nextScreen);
-  };
-
-  const submitDemographics = async (demoData: any) => {
-    if (!lastDocId) {
-      console.error("No lastDocId found to update demographics.");
-      return;
-    }
-    try {
-      const docRef = doc(db, "responses", lastDocId);
-      await updateDoc(docRef, {
-        demographics: {
-          age: parseInt(demoData.age) || 0,
-          gender: demoData.gender || "Unknown",
-          experience: parseInt(demoData.experience) || 0
-        }
-      });
-    } catch (e) {
-      handleFirestoreError(e, "update", "responses");
-    }
   };
 
   const calculateArchetype = async () => {
@@ -2192,7 +2154,7 @@ export default function App() {
       )}
 
       {screen !== 'welcome' && screen !== 'results' && screen !== 'loading' && screen !== 'dashboard' && (
-        <ProgressBar current={screen.startsWith('q_') ? (screen === 'q_work' ? 14 : screen === 'q_manager' ? 15 : screen === 'q_workmode' ? 16 : parseInt(screen.replace('q', ''))) : parseInt(screen.replace('q', ''))} total={16} />
+        <ProgressBar current={screen.startsWith('q_') ? (screen === 'q_work' ? 14 : screen === 'q_manager' ? 15 : screen === 'q_workmode' ? 16 : screen === 'q_demographics' ? 17 : parseInt(screen.replace('q', ''))) : parseInt(screen.replace('q', ''))} total={17} />
       )}
       
       <AnimatePresence mode="wait">
@@ -2501,7 +2463,7 @@ export default function App() {
 
         {screen === 'q13' && (
           <ScreenWrapper id="q13">
-            <QuestionHeader current={16} total={16} />
+            <QuestionHeader current={16} total={17} />
             <h2 className="text-2xl font-serif mb-8">One thing that would genuinely change your performance or motivation right now:</h2>
             <textarea
               className="w-full h-40 bg-white/5 border border-border-subtle p-6 text-white placeholder:text-[#444444] mb-8 outline-none focus:border-white/30 transition-all font-sans tracking-tight-custom text-sm"
@@ -2510,12 +2472,68 @@ export default function App() {
               onChange={(e) => setState(prev => ({ ...prev, q13: e.target.value }))}
             />
             <button 
-              onClick={calculateArchetype} 
+              onClick={() => setScreen('q_demographics')} 
+              className="bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm w-full mb-6 font-sans tracking-tight-custom"
+            >
+              Continue →
+            </button>
+            <button onClick={() => setScreen('q_demographics')} className="text-[#bbbbbb] text-[11px] uppercase tracking-[0.3em] hover:text-white transition-colors font-sans tracking-tight-custom">Skip this →</button>
+          </ScreenWrapper>
+        )}
+
+        {screen === 'q_demographics' && (
+          <ScreenWrapper id="q_demographics">
+            <QuestionHeader current={17} total={17} />
+            <h2 className="text-3xl font-serif mb-12">Just a few final details for the dataset.</h2>
+            <div className="w-full space-y-6 mb-12 text-left">
+              <div>
+                <label className="block text-[10px] uppercase tracking-widest text-white/40 mb-2">Age</label>
+                <input 
+                  type="number" 
+                  value={state.demographics?.age === undefined ? '' : state.demographics.age}
+                  onChange={e => setState(prev => ({ ...prev, demographics: { ...prev.demographics!, age: e.target.value === '' ? undefined : parseInt(e.target.value) } }))}
+                  className="w-full bg-white/5 border border-border-subtle p-4 text-white outline-none focus:border-white/30 transition-all font-sans tracking-tight-custom"
+                  placeholder="e.g. 28"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] uppercase tracking-widest text-white/40 mb-2">Gender</label>
+                <select 
+                  value={state.demographics?.gender || ''}
+                  onChange={e => setState(prev => ({ ...prev, demographics: { ...prev.demographics!, gender: e.target.value } }))}
+                  className="w-full bg-white/5 border border-border-subtle p-4 text-white outline-none focus:border-white/30 transition-all appearance-none font-sans tracking-tight-custom"
+                >
+                  <option value="" disabled>Select gender</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Non-binary">Non-binary</option>
+                  <option value="Prefer not to say">Prefer not to say</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[10px] uppercase tracking-widest text-white/40 mb-2">Years of Experience</label>
+                <input 
+                  type="number" 
+                  value={state.demographics?.experience === undefined ? '' : state.demographics.experience}
+                  onChange={e => setState(prev => ({ ...prev, demographics: { ...prev.demographics!, experience: e.target.value === '' ? undefined : parseInt(e.target.value) } }))}
+                  className="w-full bg-white/5 border border-border-subtle p-4 text-white outline-none focus:border-white/30 transition-all font-sans tracking-tight-custom"
+                  placeholder="e.g. 5"
+                />
+              </div>
+            </div>
+            <button 
+              onClick={() => {
+                const { age, gender, experience } = state.demographics || {};
+                if (!age || !gender || experience === undefined || experience === null || experience.toString() === '') {
+                  alert("Please fill in all demographic fields to continue.");
+                  return;
+                }
+                calculateArchetype();
+              }} 
               className="bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm w-full mb-6 font-sans tracking-tight-custom"
             >
               Submit →
             </button>
-            <button onClick={calculateArchetype} className="text-[#999999] text-[10px] uppercase tracking-[0.3em] hover:text-white transition-colors font-sans tracking-tight-custom">Skip this →</button>
           </ScreenWrapper>
         )}
 
@@ -2560,16 +2578,10 @@ export default function App() {
             </div>
             <div className="text-[#999999] text-[10px] uppercase tracking-[0.2em] mb-12 font-sans tracking-tight-custom">Your response has been recorded anonymously for the class presentation.</div>
             
-            <LiveStatsTicker onOpenDemographics={() => setShowDemoModal(true)} />
+            <LiveStatsTicker />
           </ScreenWrapper>
         )}
       </AnimatePresence>
-
-      <DemographicModal 
-        isOpen={showDemoModal} 
-        onClose={() => setShowDemoModal(false)} 
-        onSubmit={submitDemographics} 
-      />
     </div>
   );
 }

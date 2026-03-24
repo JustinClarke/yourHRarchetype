@@ -41,8 +41,8 @@ export interface QuizState {
   burnoutRisk?: boolean;
   stabilityScore?: number;
   demographics?: {
-    age: number;
-    gender: string;
-    experience: number;
+    age?: number;
+    gender?: string;
+    experience?: number;
   };
 }
