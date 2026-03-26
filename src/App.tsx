@@ -264,6 +264,58 @@ const Dashboard = ({ onManageEntries }: { onManageEntries: () => void }) => {
     document.body.removeChild(link);
   };
 
+  const exportPresentationNotes = () => {
+    if (responses.length === 0) return;
+
+    const total = responses.length;
+    const engagementAvg = (responses.reduce((acc, r) => acc + (r.engagementIndex || 0), 0) / total).toFixed(1);
+    const riskAvg = (responses.reduce((acc, r) => acc + (r.attritionRiskScore || 0), 0) / total).toFixed(1);
+    
+    const archetypeCounts = responses.reduce((acc: any, r) => {
+      acc[r.archetype] = (acc[r.archetype] || 0) + 1;
+      return acc;
+    }, {});
+    const topArchetype = Object.entries(archetypeCounts).sort(([, a]: any, [, b]: any) => b - a)[0]?.[0] || 'N/A';
+
+    const notes = `
+WORKFORCE INTELLIGENCE - PRESENTATION NOTES
+Generated: ${new Date().toLocaleString()}
+Total Responses: ${total}
+
+--- EXECUTIVE SUMMARY ---
+• Overall Engagement: ${engagementAvg}/8
+• Average Attrition Risk: ${riskAvg}/10
+• Dominant Archetype: ${topArchetype}
+
+--- KEY INSIGHTS ---
+1. Archetype Distribution:
+${Object.entries(archetypeCounts).map(([name, count]) => `   - ${name}: ${count} (${Math.round((Number(count) / total) * 100)}%)`).join('\n')}
+
+2. Risk Factors:
+   - High Risk Employees (Score > 7): ${responses.filter(r => r.attritionRiskScore > 7).length}
+   - Primary Flight Risk Driver: ${responses.filter(r => r.q4 === "I have").length} employees actively looking
+
+3. Performance & Workload:
+   - Deep Work (>4 hours): ${responses.filter(r => ["4–6 hours", "6+ hours"].includes(r.q3)).length} employees
+   - Overload Index > 2: ${responses.filter(r => r.overloadIndex >= 2).length} employees
+
+--- RECOMMENDED TALKING POINTS ---
+• "Our data shows ${topArchetype} is our most common employee profile, meaning we need to index heavily on their primary motivators."
+• "We have ${responses.filter(r => r.attritionRiskScore > 7).length} employees in the high-risk category. Immediate retention strategies should focus on workload and management quality."
+• "The consent gap (tracking discomfort) is at ${Math.round((responses.filter(r => (r.q12 || 0) <= 2).length / total) * 100)}%. We need to address trust issues regarding monitoring."
+    `.trim();
+
+    const blob = new Blob([notes], { type: 'text/plain;charset=utf-8;' });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    link.setAttribute("href", url);
+    link.setAttribute("download", `presentation_notes_${new Date().toISOString().split('T')[0]}.txt`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   if (loading) return <div className="min-h-screen bg-black text-white flex items-center justify-center font-sans tracking-tight-custom">Loading...</div>;
 
   const navItems = [
@@ -291,7 +343,7 @@ const Dashboard = ({ onManageEntries }: { onManageEntries: () => void }) => {
               <button
                 key={item.id}
                 onClick={() => setActivePanel(item.id)}
-                className={`w-full flex items-center gap-3 px-4 py-3 text-[11px] uppercase tracking-widest transition-all rounded-sm ${
+                className={`w-full flex items-center gap-3 px-4 py-3 text-[11px] uppercase tracking-widest transition-all rounded-sm text-left ${
                   activePanel === item.id 
                     ? 'bg-white text-black font-bold' 
                     : 'text-white/60 hover:bg-white/5 hover:text-white'
@@ -318,6 +370,12 @@ const Dashboard = ({ onManageEntries }: { onManageEntries: () => void }) => {
                 className="w-full text-left text-[9px] uppercase tracking-widest text-white/40 hover:text-white flex items-center justify-between group"
               >
                 Manage Entries <ExternalLink size={10} className="opacity-0 group-hover:opacity-100 transition-all" />
+              </button>
+              <button 
+                onClick={exportPresentationNotes}
+                className="w-full text-left text-[9px] uppercase tracking-widest text-white/40 hover:text-white flex items-center justify-between group"
+              >
+                Export Notes <Download size={10} className="opacity-0 group-hover:opacity-100 transition-all" />
               </button>
               <button 
                 onClick={exportCSV}
@@ -408,7 +466,7 @@ const PanelHeader = ({ title, subtitle }: { title: string, subtitle: string }) =
 );
 
 const StatCard = ({ label, value, icon, color = "text-white" }: { label: string, value: any, icon: React.ReactNode, color?: string }) => (
-  <div className="bg-white/5 border border-white/10 p-6 flex flex-col items-center justify-center text-center">
+  <div className="bg-white/5 border border-white/10 p-6 flex flex-col items-start justify-center text-left w-full">
     <div className="text-white/20 mb-3">{icon}</div>
     <div className={`text-4xl font-serif mb-2 ${color}`}>{value}</div>
     <div className="text-[9px] uppercase tracking-[0.2em] text-white/40 font-bold">{label}</div>
@@ -599,9 +657,9 @@ const OverviewPanel = ({ responses }: { responses: any[] }) => {
 const ArchetypePanel = ({ responses }: { responses: any[] }) => {
   const total = responses.length;
   
-  const workContextData = Object.values(ARCHETYPES).map(a => {
+  const deepWorkData = Object.values(ARCHETYPES).map(a => {
     const archRes = responses.filter(r => r.archetype === a.name);
-    const focusedCount = archRes.filter(r => r.workContext === "Deep focused work").length;
+    const focusedCount = archRes.filter(r => r.q3 === "4–6 hours" || r.q3 === "6+ hours").length;
     const percent = archRes.length > 0 ? Math.round((focusedCount / archRes.length) * 100) : 0;
     return { name: a.name, value: percent };
   });
@@ -612,27 +670,6 @@ const ArchetypePanel = ({ responses }: { responses: any[] }) => {
     { name: '75%', value: responses.filter(r => (r.confidenceScore || 0) > 50 && (r.confidenceScore || 0) <= 75).length },
     { name: '100%', value: responses.filter(r => (r.confidenceScore || 0) > 75).length },
   ];
-
-  const managerData = responses.filter(r => r.managerQuality);
-  const managerRatings = ["Largely absent or ineffective", "Inconsistent or unpredictable", "Hands-off but fair", "Highly supportive and present"];
-  
-  // Simple correlation calculation: manager rating (1-4) vs attrition risk (0/1)
-  const calculateCorrelation = () => {
-    if (managerData.length < 2) return 0;
-    const x = managerData.map(r => managerRatings.indexOf(r.managerQuality) + 1);
-    const y = managerData.map(r => r.q4 === "I have" ? 1 : 0);
-    const n = x.length;
-    const sumX = x.reduce((a, b) => a + b, 0);
-    const sumY = y.reduce((a, b) => a + b, 0);
-    const sumXY = x.reduce((a, b, i) => a + b * y[i], 0);
-    const sumX2 = x.reduce((a, b) => a + b * b, 0);
-    const sumY2 = y.reduce((a, b) => a + b * b, 0);
-    const num = n * sumXY - sumX * sumY;
-    const den = Math.sqrt((n * sumX2 - sumX * sumX) * (n * sumY2 - sumY * sumY));
-    return den === 0 ? 0 : (num / den).toFixed(2);
-  };
-
-  const correlation = calculateCorrelation();
 
   return (
     <div className="space-y-12">
@@ -685,10 +722,10 @@ const ArchetypePanel = ({ responses }: { responses: any[] }) => {
       </div>
 
       <div className="bg-white/5 border border-white/10 p-8">
-        <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Archetype × Work Context (% Deep Work)</h3>
+        <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Archetype × Deep Work (% &gt; 4 hours)</h3>
         <div className="h-[300px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={workContextData} layout="vertical" margin={{ left: 40, right: 40 }}>
+            <BarChart data={deepWorkData} layout="vertical" margin={{ left: 40, right: 40 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" horizontal={false} />
               <XAxis type="number" hide domain={[0, 100]} />
               <YAxis 
@@ -748,25 +785,12 @@ const ArchetypePanel = ({ responses }: { responses: any[] }) => {
     { name: '100%', value: responses.filter(r => (r.confidenceScore || 0) > 75).length },
   ];
 
-  const managerData = responses.filter(r => r.managerQuality);
-  const managerRatings = ["Largely absent or ineffective", "Inconsistent or unpredictable", "Hands-off but fair", "Highly supportive and present"];
-  
-  const calculateCorrelation = () => {
-    if (managerData.length < 2) return 0;
-    const x = managerData.map(r => managerRatings.indexOf(r.managerQuality) + 1);
-    const y = managerData.map(r => r.q4 === "I have" ? 1 : 0);
-    const n = x.length;
-    const sumX = x.reduce((a, b) => a + b, 0);
-    const sumY = y.reduce((a, b) => a + b, 0);
-    const sumXY = x.reduce((a, b, i) => a + b * y[i], 0);
-    const sumX2 = x.reduce((a, b) => a + b * b, 0);
-    const sumY2 = y.reduce((a, b) => a + b * b, 0);
-    const num = n * sumXY - sumX * sumY;
-    const den = Math.sqrt((n * sumX2 - sumX * sumX) * (n * sumY2 - sumY * sumY));
-    return den === 0 ? 0 : (num / den).toFixed(2);
-  };
-
-  const correlation = calculateCorrelation();
+  const motivators = [
+    "Hitting goals / winning",
+    "Solving complex problems",
+    "Helping others / collaborating",
+    "Having clear direction and ticking boxes"
+  ];
 
   // Silent Burnout
   const burnoutSignals = responses.filter(r => 
@@ -908,44 +932,38 @@ const ArchetypePanel = ({ responses }: { responses: any[] }) => {
           </p>
         </div>
 
-        {managerData.length > 0 && (
-          <div className="bg-white/5 border border-white/10 p-8">
-            <div className="flex justify-between items-start mb-8">
-              <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 font-bold">Archetype × Manager Quality</h3>
-              <div className="bg-white/5 px-4 py-2 border border-white/10">
-                <div className="text-[8px] uppercase tracking-widest text-white/40 mb-1">Correlation</div>
-                <div className="text-xl font-serif text-white">{correlation}</div>
-              </div>
-            </div>
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {managerRatings.map(rating => {
-                const ratingRes = responses.filter(r => r.managerQuality === rating);
-                const archetypeCounts = ratingRes.reduce((acc: any, r) => {
-                  acc[r.archetype] = (acc[r.archetype] || 0) + 1;
-                  return acc;
-                }, {});
-                const topArchetypes = Object.entries(archetypeCounts)
-                  .sort(([, a]: any, [, b]: any) => b - a)
-                  .slice(0, 2);
-
-                return (
-                  <div key={rating} className={`p-4 border ${rating === "Largely absent or ineffective" ? "border-red-500/30 bg-red-500/5" : "border-white/10 bg-white/[0.02]"}`}>
-                    <div className="text-[8px] uppercase tracking-widest text-white/40 mb-3 h-6 overflow-hidden leading-tight">{rating}</div>
-                    <div className="space-y-2">
-                      {topArchetypes.length > 0 ? topArchetypes.map(([name, count]: any) => (
-                        <div key={name} className="flex justify-between items-center">
-                          <span className="text-[9px] font-bold uppercase tracking-tight truncate mr-2">{name}</span>
-                          <span className="text-[9px] font-mono text-white/40">{count}</span>
-                        </div>
-                      )) : <div className="text-[9px] text-white/20 italic">No data</div>}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+        <div className="bg-white/5 border border-white/10 p-8">
+          <div className="flex justify-between items-start mb-8">
+            <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 font-bold">Archetype × Top Motivator</h3>
           </div>
-        )}
+          
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {motivators.map(motivator => {
+              const motivatorRes = responses.filter(r => r.q6 === motivator);
+              const archetypeCounts = motivatorRes.reduce((acc: any, r) => {
+                acc[r.archetype] = (acc[r.archetype] || 0) + 1;
+                return acc;
+              }, {});
+              const topArchetypes = Object.entries(archetypeCounts)
+                .sort(([, a]: any, [, b]: any) => b - a)
+                .slice(0, 2);
+
+              return (
+                <div key={motivator} className="p-4 border border-white/10 bg-white/[0.02]">
+                  <div className="text-[8px] uppercase tracking-widest text-white/40 mb-3 h-6 overflow-hidden leading-tight">{motivator}</div>
+                  <div className="space-y-2">
+                    {topArchetypes.length > 0 ? topArchetypes.map(([name, count]: any) => (
+                      <div key={name} className="flex justify-between items-center">
+                        <span className="text-[9px] font-bold uppercase tracking-tight truncate mr-2">{name}</span>
+                        <span className="text-[9px] font-mono text-white/40">{count}</span>
+                      </div>
+                    )) : <div className="text-[9px] text-white/20 italic">No data</div>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -1206,12 +1224,11 @@ const TrustPanel = ({ responses }: { responses: any[] }) => {
     return { name: a.name, value: Number(avg) };
   });
 
-  const managerData = responses.filter(r => r.managerQuality);
-  const poorManagerRes = managerData.filter(r => r.managerQuality === "Absent/ineffective");
-  const goodManagerRes = managerData.filter(r => r.managerQuality === "Exceptional/Inspiring");
+  const poorWorkloadRes = responses.filter(r => r.q11 && (r.q11["I had enough time to do good work"] === "Rarely" || r.q11["I had enough time to do good work"] === "Never"));
+  const goodWorkloadRes = responses.filter(r => r.q11 && (r.q11["I had enough time to do good work"] === "Almost always" || r.q11["I had enough time to do good work"] === "Often"));
   
-  const poorManagerComfort = poorManagerRes.length > 0 ? (poorManagerRes.reduce((acc, r) => acc + (r.q12 || 0), 0) / poorManagerRes.length).toFixed(1) : "N/A";
-  const goodManagerComfort = goodManagerRes.length > 0 ? (goodManagerRes.reduce((acc, r) => acc + (r.q12 || 0), 0) / goodManagerRes.length).toFixed(1) : "N/A";
+  const poorWorkloadComfort = poorWorkloadRes.length > 0 ? (poorWorkloadRes.reduce((acc, r) => acc + (r.q12 || 0), 0) / poorWorkloadRes.length).toFixed(1) : "N/A";
+  const goodWorkloadComfort = goodWorkloadRes.length > 0 ? (goodWorkloadRes.reduce((acc, r) => acc + (r.q12 || 0), 0) / goodWorkloadRes.length).toFixed(1) : "N/A";
 
   const consentGap = Math.round((uncomfortablePercent / 100) * 1000);
 
@@ -1276,21 +1293,21 @@ const TrustPanel = ({ responses }: { responses: any[] }) => {
 
         <div className="space-y-8">
           <div className="bg-white/5 border border-white/10 p-8">
-            <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Comfort × Manager Quality</h3>
+            <h3 className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-8 font-bold">Comfort × Workload</h3>
             <div className="grid grid-cols-2 gap-8">
               <div className="space-y-2">
-                <div className="text-[8px] uppercase tracking-widest text-white/20">Poor Managers</div>
-                <div className="text-3xl font-serif text-red-500">{poorManagerComfort}</div>
+                <div className="text-[8px] uppercase tracking-widest text-white/20">Insufficient Time</div>
+                <div className="text-3xl font-serif text-red-500">{poorWorkloadComfort}</div>
                 <p className="text-[7px] text-white/40 uppercase tracking-widest">Avg Comfort Score</p>
               </div>
               <div className="space-y-2 border-l border-white/5 pl-8">
-                <div className="text-[8px] uppercase tracking-widest text-white/20">Exceptional Managers</div>
-                <div className="text-3xl font-serif text-green-500">{goodManagerComfort}</div>
+                <div className="text-[8px] uppercase tracking-widest text-white/20">Sufficient Time</div>
+                <div className="text-3xl font-serif text-green-500">{goodWorkloadComfort}</div>
                 <p className="text-[7px] text-white/40 uppercase tracking-widest">Avg Comfort Score</p>
               </div>
             </div>
             <p className="mt-6 text-[9px] text-white/40 italic leading-relaxed">
-              Tracking discomfort is often a proxy for distrust of management. The data shows a clear gap based on leadership quality.
+              Tracking discomfort is often a proxy for distrust. The data shows a clear gap based on workload and time pressure.
             </p>
           </div>
 
@@ -1490,9 +1507,96 @@ const LiveFeedPanel = ({ responses }: { responses: any[] }) => {
   );
 };
 
+const EntryDetailsModal = ({ entry, onClose }: { entry: any, onClose: () => void }) => {
+  if (!entry) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div className="bg-[#0a0a0a] border border-white/10 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <div className="sticky top-0 bg-[#0a0a0a] border-b border-white/10 p-6 flex justify-between items-center z-10">
+          <div>
+            <div className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-1">Entry Details</div>
+            <div className="font-mono text-xs">{entry.id}</div>
+          </div>
+          <button onClick={onClose} className="text-white/40 hover:text-white transition-colors">
+            <X size={20} />
+          </button>
+        </div>
+        
+        <div className="p-6 space-y-8">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="bg-white/5 p-4 border border-white/10">
+              <div className="text-[9px] uppercase tracking-widest text-white/40 mb-2">Archetype</div>
+              <div className="font-bold">{entry.archetype}</div>
+            </div>
+            <div className="bg-white/5 p-4 border border-white/10">
+              <div className="text-[9px] uppercase tracking-widest text-white/40 mb-2">Date</div>
+              <div className="font-mono text-sm">{entry.timestamp?.toDate ? entry.timestamp.toDate().toLocaleString() : 'N/A'}</div>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <h4 className="text-[10px] uppercase tracking-[0.3em] text-white/60 font-bold border-b border-white/10 pb-2">Scores</h4>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div>
+                <div className="text-[9px] uppercase tracking-widest text-white/40 mb-1">Engagement</div>
+                <div className="font-serif text-xl">{entry.engagementIndex}/8</div>
+              </div>
+              <div>
+                <div className="text-[9px] uppercase tracking-widest text-white/40 mb-1">Attrition Risk</div>
+                <div className="font-serif text-xl">{entry.attritionRiskScore}/10</div>
+              </div>
+              <div>
+                <div className="text-[9px] uppercase tracking-widest text-white/40 mb-1">Stability</div>
+                <div className="font-serif text-xl">{entry.stabilityScore}%</div>
+              </div>
+              <div>
+                <div className="text-[9px] uppercase tracking-widest text-white/40 mb-1">Confidence</div>
+                <div className="font-serif text-xl">{entry.confidenceScore}%</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <h4 className="text-[10px] uppercase tracking-[0.3em] text-white/60 font-bold border-b border-white/10 pb-2">Demographics</h4>
+            {entry.demographics ? (
+              <div className="grid grid-cols-3 gap-4 text-sm">
+                <div><span className="text-white/40 text-[9px] uppercase tracking-widest block mb-1">Age</span> {entry.demographics.age}</div>
+                <div><span className="text-white/40 text-[9px] uppercase tracking-widest block mb-1">Gender</span> {entry.demographics.gender}</div>
+                <div><span className="text-white/40 text-[9px] uppercase tracking-widest block mb-1">Experience</span> {entry.demographics.experience} years</div>
+              </div>
+            ) : (
+              <div className="text-sm text-white/40 italic">Not provided</div>
+            )}
+          </div>
+
+          <div className="space-y-4">
+            <h4 className="text-[10px] uppercase tracking-[0.3em] text-white/60 font-bold border-b border-white/10 pb-2">Key Responses</h4>
+            <div className="space-y-3 text-sm">
+              <div><span className="text-white/40 block text-[9px] uppercase tracking-widest mb-1">Top Driver (Q10)</span> {entry.q10?.[0] || 'N/A'}</div>
+              <div><span className="text-white/40 block text-[9px] uppercase tracking-widest mb-1">Bottom Factor (Q10)</span> {entry.q10?.[entry.q10.length - 1] || 'N/A'}</div>
+              <div><span className="text-white/40 block text-[9px] uppercase tracking-widest mb-1">Productive Hours (Q3)</span> {entry.q3}</div>
+              <div><span className="text-white/40 block text-[9px] uppercase tracking-widest mb-1">Biggest Challenge (Q2)</span> {entry.q2}</div>
+              <div><span className="text-white/40 block text-[9px] uppercase tracking-widest mb-1">Motivator (Q6)</span> {entry.q6}</div>
+            </div>
+          </div>
+
+          {entry.q13 && (
+            <div className="space-y-4">
+              <h4 className="text-[10px] uppercase tracking-[0.3em] text-white/60 font-bold border-b border-white/10 pb-2">Feedback (Q13)</h4>
+              <p className="text-sm italic text-white/80 bg-white/5 p-4 border border-white/10">"{entry.q13}"</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const ManageEntries = ({ onBack }: { onBack: () => void }) => {
   const [responses, setResponses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedEntry, setSelectedEntry] = useState<any | null>(null);
 
   useEffect(() => {
     const q = query(collection(db, "responses"), orderBy("timestamp", "desc"));
@@ -1513,7 +1617,8 @@ const ManageEntries = ({ onBack }: { onBack: () => void }) => {
   };
 
   const viewDetails = (id: string) => {
-    window.open(`${window.location.origin}?id=${id}`, '_blank');
+    const entry = responses.find(r => r.id === id);
+    if (entry) setSelectedEntry(entry);
   };
 
   if (loading) return <div className="min-h-screen bg-black text-white flex items-center justify-center font-sans tracking-tight-custom">Loading...</div>;
@@ -1581,6 +1686,13 @@ const ManageEntries = ({ onBack }: { onBack: () => void }) => {
           </table>
         </div>
       </div>
+      
+      {selectedEntry && (
+        <EntryDetailsModal 
+          entry={selectedEntry} 
+          onClose={() => setSelectedEntry(null)} 
+        />
+      )}
     </div>
   );
 };
