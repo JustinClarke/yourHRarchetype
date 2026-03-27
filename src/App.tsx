@@ -1699,7 +1699,7 @@ const ManageEntries = ({ onBack }: { onBack: () => void }) => {
 
 // --- Logic ---
 
-const LiveStatsTicker = ({ onOpenDemographics }: { onOpenDemographics: () => void }) => {
+const LiveStatsTicker = () => {
   const [stats, setStats] = useState<{ name: string; percent: number }[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -1752,123 +1752,6 @@ const LiveStatsTicker = ({ onOpenDemographics }: { onOpenDemographics: () => voi
   );
 };
 
-const DemographicModal = ({ isOpen, onClose, onSubmit }: { isOpen: boolean, onClose: () => void, onSubmit: (data: any) => void }) => {
-  const [data, setData] = useState({ age: '', gender: '', experience: '' });
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
-
-  const handleSubmit = async () => {
-    setIsSubmitting(true);
-    try {
-      await onSubmit(data);
-      setIsSuccess(true);
-      setTimeout(() => {
-        setIsSuccess(false);
-        setIsSubmitting(false);
-        setData({ age: '', gender: '', experience: '' });
-        onClose();
-      }, 2000);
-    } catch (e) {
-      setIsSubmitting(false);
-    }
-  };
-
-  if (!isOpen) return null;
-
-  return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-6">
-      <motion.div 
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        className="absolute inset-0 bg-black/90 backdrop-blur-md"
-        onClick={onClose}
-      />
-      <motion.div 
-        initial={{ opacity: 0, y: 20, scale: 0.95 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        className="relative bg-[#0f0f0f] border border-border-subtle p-10 w-full max-w-[450px] z-10"
-      >
-        <AnimatePresence mode="wait">
-          {isSuccess ? (
-            <motion.div 
-              key="success"
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.8 }}
-              className="flex flex-col items-center justify-center py-12"
-            >
-              <div className="w-16 h-16 bg-green-500 rounded-full flex items-center justify-center mb-6 shadow-[0_0_30px_rgba(34,197,94,0.3)]">
-                <Check size={32} className="text-black" />
-              </div>
-              <h2 className="text-2xl font-serif mb-2">Thank you</h2>
-              <p className="text-[10px] uppercase tracking-[0.2em] text-white/40">Data submitted successfully</p>
-            </motion.div>
-          ) : (
-            <motion.div 
-              key="form"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-            >
-              <h2 className="text-2xl font-serif mb-8 text-center">Demographic Data</h2>
-              <div className="space-y-8">
-                <div>
-                  <label className="text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-3 block font-sans">Q1. Age</label>
-                  <input 
-                    type="number" 
-                    placeholder="Enter age"
-                    className="w-full bg-white/5 border border-border-subtle p-4 text-white outline-none focus:border-white/30 transition-all font-sans text-sm"
-                    value={data.age}
-                    onChange={(e) => setData({ ...data, age: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-3 block font-sans">Q2. Gender</label>
-                  <select 
-                    className="w-full bg-white/5 border border-border-subtle p-4 text-white outline-none focus:border-white/30 transition-all font-sans text-sm appearance-none"
-                    value={data.gender}
-                    onChange={(e) => setData({ ...data, gender: e.target.value })}
-                  >
-                    <option value="" disabled className="bg-black">Select gender</option>
-                    <option value="Male" className="bg-black">Male</option>
-                    <option value="Female" className="bg-black">Female</option>
-                    <option value="Non-binary" className="bg-black">Non-binary</option>
-                    <option value="Prefer not to say" className="bg-black">Prefer not to say</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-[10px] uppercase tracking-[0.2em] text-[#999999] mb-3 block font-sans">Q3. Experience (in years)</label>
-                  <input 
-                    type="number" 
-                    placeholder="Years of experience"
-                    className="w-full bg-white/5 border border-border-subtle p-4 text-white outline-none focus:border-white/30 transition-all font-sans text-sm"
-                    value={data.experience}
-                    onChange={(e) => setData({ ...data, experience: e.target.value })}
-                  />
-                </div>
-              </div>
-              <div className="mt-12 flex flex-col gap-4">
-                <button 
-                  onClick={handleSubmit}
-                  disabled={isSubmitting}
-                  className="bg-white text-black py-4 uppercase tracking-[0.2em] font-bold text-xs hover:bg-off-white transition-colors font-sans disabled:opacity-50"
-                >
-                  {isSubmitting ? 'Submitting...' : 'Submit Data'}
-                </button>
-                <button 
-                  onClick={onClose}
-                  className="text-[10px] uppercase tracking-[0.2em] text-[#444444] hover:text-white transition-colors font-sans"
-                >
-                  Cancel
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.div>
-    </div>
-  );
-};
 
 const CalculatingState = () => {
   return (
@@ -1911,12 +1794,14 @@ export default function App() {
     ], q11: {}, q12: 0, q13: '',
     workContext: '',
     managerQuality: '',
-    workMode: ''
+    workMode: '',
+    age: '',
+    gender: '',
+    experience: ''
   });
   const [startTime, setStartTime] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
   const [lastDocId, setLastDocId] = useState<string | null>(null);
-  const [showDemoModal, setShowDemoModal] = useState(false);
 
   const handleFirestoreError = (error: unknown, operationType: string, path: string | null) => {
     const msg = error instanceof Error ? error.message : String(error);
@@ -1978,25 +1863,6 @@ export default function App() {
   const handleAnswerDirect = (key: keyof QuizState, value: any, nextScreen: string) => {
     setState(prev => ({ ...prev, [key]: value }));
     setScreen(nextScreen);
-  };
-
-  const submitDemographics = async (demoData: any) => {
-    if (!lastDocId) {
-      console.error("No lastDocId found to update demographics.");
-      return;
-    }
-    try {
-      const docRef = doc(db, "responses", lastDocId);
-      await updateDoc(docRef, {
-        demographics: {
-          age: parseInt(demoData.age) || 0,
-          gender: demoData.gender || "Unknown",
-          experience: parseInt(demoData.experience) || 0
-        }
-      });
-    } catch (e) {
-      handleFirestoreError(e, "update", "responses");
-    }
   };
 
   const calculateArchetype = async () => {
@@ -2128,6 +1994,11 @@ export default function App() {
 
       const finalState = {
         ...state,
+        demographics: {
+          age: parseInt(state.age || '0'),
+          gender: state.gender || 'Unknown',
+          experience: parseInt(state.experience || '0')
+        },
         archetype,
         subtype,
         topFactor,
@@ -2221,7 +2092,15 @@ export default function App() {
       )}
 
       {screen !== 'welcome' && screen !== 'results' && screen !== 'loading' && screen !== 'dashboard' && (
-        <ProgressBar current={screen.startsWith('q_') ? (screen === 'q_work' ? 14 : screen === 'q_manager' ? 15 : screen === 'q_workmode' ? 16 : parseInt(screen.replace('q', ''))) : parseInt(screen.replace('q', ''))} total={16} />
+        <ProgressBar current={screen.startsWith('q_') ? (
+          screen === 'q_work' ? 13 : 
+          screen === 'q_manager' ? 14 : 
+          screen === 'q_workmode' ? 15 : 
+          screen === 'q_age' ? 16 :
+          screen === 'q_gender' ? 17 :
+          screen === 'q_experience' ? 18 :
+          parseInt(screen.replace('q', ''))
+        ) : (screen === 'q13' ? 19 : parseInt(screen.replace('q', '')))} total={19} />
       )}
       
       <AnimatePresence mode="wait">
@@ -2238,7 +2117,7 @@ export default function App() {
               <p className="text-xs text-[#999999] mb-12 font-sans tracking-tight-custom">Anonymous. Takes 2 minutes. Your answers feed a live presentation.</p>
               <button 
                 onClick={handleStart}
-                className="bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm hover:bg-off-white transition-colors font-sans tracking-tight-custom"
+                className="bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm hover:bg-black hover:text-white border border-transparent hover:border-white transition-all duration-300 font-sans tracking-tight-custom"
               >
                 Find out →
               </button>
@@ -2250,7 +2129,7 @@ export default function App() {
 
         {screen === 'q1' && (
           <ScreenWrapper id="q1">
-            <QuestionHeader current={1} total={16} />
+            <QuestionHeader current={1} total={19} />
             <h2 className="text-3xl font-serif mb-12">How often do you feel genuinely motivated in your work or studies?</h2>
             <div className="w-full">
               <AnswerTile text="Almost always" onClick={() => handleAnswer('q1', 'Almost always', 'q2')} selected={state.q1 === 'Almost always'} />
@@ -2263,7 +2142,7 @@ export default function App() {
 
         {screen === 'q2' && (
           <ScreenWrapper id="q2">
-            <QuestionHeader current={2} total={16} />
+            <QuestionHeader current={2} total={19} />
             <h2 className="text-3xl font-serif mb-12">What's your biggest day-to-day challenge?</h2>
             <div className="w-full">
               <AnswerTile text="Staying focused / avoiding distraction" onClick={() => handleAnswer('q2', 'Staying focused / avoiding distraction', 'q3')} selected={state.q2 === 'Staying focused / avoiding distraction'} />
@@ -2276,7 +2155,7 @@ export default function App() {
 
         {screen === 'q3' && (
           <ScreenWrapper id="q3">
-            <QuestionHeader current={3} total={16} />
+            <QuestionHeader current={3} total={19} />
             <h2 className="text-3xl font-serif mb-12">On a typical day, how many hours of genuinely productive work do you get in?</h2>
             <div className="w-full">
               <AnswerTile text="Less than 2 hours" onClick={() => handleAnswer('q3', 'Less than 2 hours', 'q4')} selected={state.q3 === 'Less than 2 hours'} />
@@ -2289,7 +2168,7 @@ export default function App() {
 
         {screen === 'q4' && (
           <ScreenWrapper id="q4">
-            <QuestionHeader current={4} total={16} />
+            <QuestionHeader current={4} total={19} />
             <h2 className="text-3xl font-serif mb-12">Have you seriously considered quitting something - a job, course, or program - in the past 12 months?</h2>
             <div className="grid grid-cols-2 gap-4 w-full">
               <AnswerTile text="I have" onClick={() => handleAnswer('q4', 'I have', 'q5')} selected={state.q4 === 'I have'} />
@@ -2300,7 +2179,7 @@ export default function App() {
 
         {screen === 'q5' && (
           <ScreenWrapper id="q5">
-            <QuestionHeader current={5} total={16} />
+            <QuestionHeader current={5} total={19} />
             <h2 className="text-3xl font-serif mb-12">What was mainly driving it?</h2>
             <div className="w-full">
               <AnswerTile text="The pressure became unsustainable" onClick={() => handleAnswer('q5', 'The pressure became unsustainable', 'q6')} selected={state.q5 === 'The pressure became unsustainable'} />
@@ -2314,7 +2193,7 @@ export default function App() {
 
         {screen === 'q6' && (
           <ScreenWrapper id="q6">
-            <QuestionHeader current={6} total={16} />
+            <QuestionHeader current={6} total={19} />
             <h2 className="text-3xl font-serif mb-12">What motivates you most right now?</h2>
             <div className="w-full">
               <AnswerTile text="Hitting goals / winning" onClick={() => handleAnswer('q6', 'Hitting goals / winning', 'q8')} selected={state.q6 === 'Hitting goals / winning'} />
@@ -2328,7 +2207,7 @@ export default function App() {
 
         {screen === 'q7' && (
           <ScreenWrapper id="q7">
-            <QuestionHeader current={7} total={16} />
+            <QuestionHeader current={7} total={19} />
             <h2 className="text-3xl font-serif mb-12">Right now do you care more about growing as a person, or doing work that has real impact?</h2>
             <div className="w-full">
               <AnswerTile text="Growing as a person" onClick={() => handleAnswer('q7', 'Growing as a person', 'q9')} selected={state.q7 === 'Growing as a person'} />
@@ -2340,7 +2219,7 @@ export default function App() {
 
         {screen === 'q8' && (
           <ScreenWrapper id="q8">
-            <QuestionHeader current={8} total={16} />
+            <QuestionHeader current={8} total={19} />
             <h2 className="text-3xl font-serif mb-12">How do you prefer your rewards?</h2>
             <div className="w-full">
               <AnswerTile text="Fast - I want to see results quickly" onClick={() => handleAnswer('q8', 'Fast - I want to see results quickly', 'q9')} selected={state.q8 === 'Fast - I want to see results quickly'} />
@@ -2351,7 +2230,7 @@ export default function App() {
 
         {screen === 'q9' && (
           <ScreenWrapper id="q9">
-            <QuestionHeader current={9} total={16} />
+            <QuestionHeader current={9} total={19} />
             <h2 className="text-3xl font-serif mb-12">When do you actually perform at your best?</h2>
             <div className="grid grid-cols-2 gap-4 w-full">
               {[
@@ -2364,7 +2243,7 @@ export default function App() {
                   key={opt.val}
                   onClick={() => handleAnswer('q9', opt.val, 'q10')} 
                   className={`border p-8 flex flex-col items-center gap-4 transition-all duration-300 uppercase tracking-tight-custom text-[10px] font-sans relative overflow-hidden ${
-                    state.q9 === opt.val ? 'bg-white text-black border-white' : 'border-border-subtle hover:border-white/40 bg-black text-white'
+                    state.q9 === opt.val ? 'bg-white text-black border-white' : 'border-border-subtle hover:bg-white hover:text-black hover:border-white bg-black text-white'
                   }`}
                 >
                   <div className="relative z-30">{opt.icon}</div>
@@ -2377,7 +2256,7 @@ export default function App() {
 
         {screen === 'q10' && (
           <ScreenWrapper id="q10">
-            <QuestionHeader current={10} total={16} />
+            <QuestionHeader current={10} total={19} />
             <h2 className="text-2xl font-serif mb-2">Rank what impacts your performance most.</h2>
             <p className="text-[10px] text-[#999999] mb-8 uppercase tracking-[0.2em] font-sans tracking-tight-custom">↑ Most important at top</p>
             
@@ -2391,10 +2270,10 @@ export default function App() {
                 <Reorder.Item 
                   key={item} 
                   value={item}
-                  className="p-6 border border-border-subtle bg-black flex items-center justify-between gap-4 cursor-grab active:cursor-grabbing font-sans tracking-tight-custom"
+                  className="p-6 border border-border-subtle bg-black flex items-center justify-between gap-4 cursor-grab active:cursor-grabbing font-sans tracking-tight-custom hover:bg-white hover:text-black transition-colors duration-300 group"
                 >
                   <span className="uppercase tracking-widest text-xs font-medium">{item}</span>
-                  <div className="text-[#444444]">
+                  <div className="text-[#444444] group-hover:text-black transition-colors duration-300">
                     <ArrowUp size={14} className="mb-1" />
                     <ArrowDown size={14} />
                   </div>
@@ -2408,7 +2287,7 @@ export default function App() {
               onClick={() => {
                 setScreen('q11');
               }} 
-              className="bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm w-full font-sans tracking-tight-custom"
+              className="bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm w-full hover:bg-black hover:text-white border border-transparent hover:border-white transition-all duration-300 font-sans tracking-tight-custom"
             >
               Lock in ranking →
             </button>
@@ -2417,7 +2296,7 @@ export default function App() {
 
         {screen === 'q11' && (
           <ScreenWrapper id="q11">
-            <QuestionHeader current={11} total={16} />
+            <QuestionHeader current={11} total={19} />
             <h2 className="text-2xl font-serif mb-8">How true was each of these in the last month?</h2>
             <div className="w-full space-y-10 mb-12">
               {[
@@ -2433,7 +2312,7 @@ export default function App() {
                         key={col}
                         onClick={() => setState(prev => ({ ...prev, q11: { ...prev.q11, [row]: col } }))}
                         className={`flex-1 py-3 rounded-full text-[10px] uppercase tracking-widest transition-all duration-300 font-sans tracking-tight-custom ${
-                          state.q11[row] === col ? 'bg-white text-black shadow-lg' : 'text-[#999999] hover:text-white'
+                          state.q11[row] === col ? 'bg-white text-black shadow-lg' : 'text-[#999999] hover:bg-white hover:text-black'
                         }`}
                       >
                         {col}
@@ -2448,7 +2327,7 @@ export default function App() {
               onClick={() => {
                 setScreen('q12');
               }} 
-              className={`bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm w-full font-sans tracking-tight-custom ${Object.keys(state.q11).length < 3 ? 'opacity-50' : ''}`}
+              className={`bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm w-full hover:bg-black hover:text-white border border-transparent hover:border-white transition-all duration-300 font-sans tracking-tight-custom ${Object.keys(state.q11).length < 3 ? 'opacity-50' : ''}`}
             >
               Continue →
             </button>
@@ -2457,7 +2336,7 @@ export default function App() {
 
         {screen === 'q12' && (
           <ScreenWrapper id="q12">
-            <QuestionHeader current={12} total={16} />
+            <QuestionHeader current={12} total={19} />
             <h2 className="text-2xl font-serif mb-2">How comfortable are you with employers tracking your productivity?</h2>
             <p className="text-xs text-[#999999] mb-12 font-sans tracking-tight-custom">(keystrokes, time on tasks, output data)</p>
             <div className="flex justify-between w-full mb-8">
@@ -2466,7 +2345,7 @@ export default function App() {
                   key={n}
                   onClick={() => setState(prev => ({ ...prev, q12: n }))}
                   className={`w-14 h-14 border border-border-subtle flex items-center justify-center text-lg font-serif transition-all duration-300 ${
-                    state.q12 === n ? 'bg-white text-black' : 'hover:bg-white/10'
+                    state.q12 === n ? 'bg-white text-black' : 'hover:bg-white hover:text-black text-white'
                   }`}
                 >
                   {n}
@@ -2482,7 +2361,7 @@ export default function App() {
               onClick={() => {
                 setScreen('q_work');
               }} 
-              className={`bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm w-full font-sans tracking-tight-custom ${state.q12 === 0 ? 'opacity-50' : ''}`}
+              className={`bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm w-full hover:bg-black hover:text-white border border-transparent hover:border-white transition-all duration-300 font-sans tracking-tight-custom ${state.q12 === 0 ? 'opacity-50' : ''}`}
             >
               Continue →
             </button>
@@ -2491,7 +2370,7 @@ export default function App() {
 
         {screen === 'q_work' && (
           <ScreenWrapper id="q_work">
-            <QuestionHeader current={13} total={16} />
+            <QuestionHeader current={13} total={19} />
             <h2 className="text-3xl font-serif mb-12">What best describes your current situation?</h2>
             <div className="w-full">
               <AnswerTile text="Full-time employed" onClick={() => handleAnswerDirect('workContext', 'Full-time employed', 'q_manager')} selected={state.workContext === 'Full-time employed'} />
@@ -2504,7 +2383,7 @@ export default function App() {
 
         {screen === 'q_manager' && (
           <ScreenWrapper id="q_manager">
-            <QuestionHeader current={14} total={16} />
+            <QuestionHeader current={14} total={19} />
             <h2 className="text-3xl font-serif mb-12">How would you describe the person most responsible for your performance right now?</h2>
             <div className="w-full">
               <AnswerTile text="Highly supportive and present" onClick={() => handleAnswerDirect('managerQuality', 'Highly supportive and present', 'q_workmode')} selected={state.managerQuality === 'Highly supportive and present'} />
@@ -2517,20 +2396,61 @@ export default function App() {
 
         {screen === 'q_workmode' && (
           <ScreenWrapper id="q_workmode">
-            <QuestionHeader current={15} total={16} />
+            <QuestionHeader current={15} total={19} />
             <h2 className="text-3xl font-serif mb-12">How do you primarily work or study?</h2>
             <div className="w-full">
-              <AnswerTile text="Fully in-person" onClick={() => handleAnswerDirect('workMode', 'Fully in-person', 'q13')} selected={state.workMode === 'Fully in-person'} />
-              <AnswerTile text="Hybrid" onClick={() => handleAnswerDirect('workMode', 'Hybrid', 'q13')} selected={state.workMode === 'Hybrid'} />
-              <AnswerTile text="Fully remote" onClick={() => handleAnswerDirect('workMode', 'Fully remote', 'q13')} selected={state.workMode === 'Fully remote'} />
-              <AnswerTile text="It varies constantly" onClick={() => handleAnswerDirect('workMode', 'It varies constantly', 'q13')} selected={state.workMode === 'It varies constantly'} />
+              <AnswerTile text="Fully in-person" onClick={() => handleAnswerDirect('workMode', 'Fully in-person', 'q_age')} selected={state.workMode === 'Fully in-person'} />
+              <AnswerTile text="Hybrid" onClick={() => handleAnswerDirect('workMode', 'Hybrid', 'q_age')} selected={state.workMode === 'Hybrid'} />
+              <AnswerTile text="Fully remote" onClick={() => handleAnswerDirect('workMode', 'Fully remote', 'q_age')} selected={state.workMode === 'Fully remote'} />
+              <AnswerTile text="It varies constantly" onClick={() => handleAnswerDirect('workMode', 'It varies constantly', 'q_age')} selected={state.workMode === 'It varies constantly'} />
+            </div>
+          </ScreenWrapper>
+        )}
+
+        {screen === 'q_age' && (
+          <ScreenWrapper id="q_age">
+            <QuestionHeader current={16} total={19} />
+            <h2 className="text-3xl font-serif mb-12">What is your age range?</h2>
+            <div className="w-full">
+              <AnswerTile text="Under 25" onClick={() => handleAnswerDirect('age', '20', 'q_gender')} selected={state.age === '20'} />
+              <AnswerTile text="25 - 34" onClick={() => handleAnswerDirect('age', '30', 'q_gender')} selected={state.age === '30'} />
+              <AnswerTile text="35 - 44" onClick={() => handleAnswerDirect('age', '40', 'q_gender')} selected={state.age === '40'} />
+              <AnswerTile text="45 - 54" onClick={() => handleAnswerDirect('age', '50', 'q_gender')} selected={state.age === '50'} />
+              <AnswerTile text="55+" onClick={() => handleAnswerDirect('age', '60', 'q_gender')} selected={state.age === '60'} />
+            </div>
+          </ScreenWrapper>
+        )}
+
+        {screen === 'q_gender' && (
+          <ScreenWrapper id="q_gender">
+            <QuestionHeader current={17} total={19} />
+            <h2 className="text-3xl font-serif mb-12">How do you identify?</h2>
+            <div className="w-full">
+              <AnswerTile text="Male" onClick={() => handleAnswerDirect('gender', 'Male', 'q_experience')} selected={state.gender === 'Male'} />
+              <AnswerTile text="Female" onClick={() => handleAnswerDirect('gender', 'Female', 'q_experience')} selected={state.gender === 'Female'} />
+              <AnswerTile text="Non-binary" onClick={() => handleAnswerDirect('gender', 'Non-binary', 'q_experience')} selected={state.gender === 'Non-binary'} />
+              <AnswerTile text="Prefer not to say" onClick={() => handleAnswerDirect('gender', 'Prefer not to say', 'q_experience')} selected={state.gender === 'Prefer not to say'} />
+            </div>
+          </ScreenWrapper>
+        )}
+
+        {screen === 'q_experience' && (
+          <ScreenWrapper id="q_experience">
+            <QuestionHeader current={18} total={19} />
+            <h2 className="text-3xl font-serif mb-12">Years of professional experience?</h2>
+            <div className="w-full">
+              <AnswerTile text="0 - 2 years" onClick={() => handleAnswerDirect('experience', '1', 'q13')} selected={state.experience === '1'} />
+              <AnswerTile text="3 - 5 years" onClick={() => handleAnswerDirect('experience', '4', 'q13')} selected={state.experience === '4'} />
+              <AnswerTile text="6 - 10 years" onClick={() => handleAnswerDirect('experience', '8', 'q13')} selected={state.experience === '8'} />
+              <AnswerTile text="11 - 15 years" onClick={() => handleAnswerDirect('experience', '13', 'q13')} selected={state.experience === '13'} />
+              <AnswerTile text="16+ years" onClick={() => handleAnswerDirect('experience', '20', 'q13')} selected={state.experience === '20'} />
             </div>
           </ScreenWrapper>
         )}
 
         {screen === 'q13' && (
           <ScreenWrapper id="q13">
-            <QuestionHeader current={16} total={16} />
+            <QuestionHeader current={19} total={19} />
             <h2 className="text-2xl font-serif mb-8">One thing that would genuinely change your performance or motivation right now:</h2>
             <textarea
               className="w-full h-40 bg-white/5 border border-border-subtle p-6 text-white placeholder:text-[#444444] mb-8 outline-none focus:border-white/30 transition-all font-sans tracking-tight-custom text-sm"
@@ -2540,7 +2460,7 @@ export default function App() {
             />
             <button 
               onClick={calculateArchetype} 
-              className="bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm w-full mb-6 font-sans tracking-tight-custom"
+              className="bg-white text-black px-12 py-6 uppercase tracking-[0.2em] font-bold text-sm w-full mb-6 hover:bg-black hover:text-white border border-transparent hover:border-white transition-all duration-300 font-sans tracking-tight-custom"
             >
               Submit →
             </button>
@@ -2589,16 +2509,10 @@ export default function App() {
             </div>
             <div className="text-[#999999] text-[10px] uppercase tracking-[0.2em] mb-12 font-sans tracking-tight-custom">Your response has been recorded anonymously for the class presentation.</div>
             
-            <LiveStatsTicker onOpenDemographics={() => setShowDemoModal(true)} />
+            <LiveStatsTicker />
           </ScreenWrapper>
         )}
       </AnimatePresence>
-
-      <DemographicModal 
-        isOpen={showDemoModal} 
-        onClose={() => setShowDemoModal(false)} 
-        onSubmit={submitDemographics} 
-      />
     </div>
   );
 }

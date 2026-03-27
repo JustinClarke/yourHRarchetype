@@ -25,6 +25,9 @@ export interface QuizState {
   workContext?: string;
   managerQuality?: string;
   workMode?: string;
+  age?: string;
+  gender?: string;
+  experience?: string;
   archetype?: Archetype;
   subtype?: string;
   topFactor?: string;
